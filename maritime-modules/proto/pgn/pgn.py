@@ -85,6 +85,68 @@ def get_lookup_entries(lookup_name):
         entries.append((int(value), lua_escape(name)))
     return entries
 
+def get_dynamic_field_type_entries(lookup_name):
+    lookup = LOOKUP_FIELD_TYPE_ENUMS.get(lookup_name)
+    if not lookup:
+        return []
+
+    entries = []
+    for entry in lookup.get("EnumFieldTypeValues", []):
+        value = entry.get("value", entry.get("Value"))
+        name = entry.get("name", entry.get("Name"))
+        if value is None or name is None:
+            continue
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            continue
+
+        field_type = entry.get("FieldType")
+        bits = entry.get("Bits")
+        try:
+            bits = int(bits) if bits is not None else None
+        except (TypeError, ValueError):
+            bits = None
+
+        lookup_values = {}
+        lookup_name = entry.get("LookupEnumeration")
+        if lookup_name and lookup_name in LOOKUP_ENUMS:
+            for value_entry in LOOKUP_ENUMS[lookup_name].get("EnumValues", []):
+                value = value_entry.get("Value")
+                label = value_entry.get("Name")
+                if value is None or label is None:
+                    continue
+                try:
+                    lookup_values[int(value)] = label
+                except (TypeError, ValueError):
+                    continue
+
+        bit_lookup_values = {}
+        bit_lookup_name = entry.get("LookupBitEnumeration")
+        if bit_lookup_name and bit_lookup_name in LOOKUP_BIT_ENUMS:
+            for bit_entry in LOOKUP_BIT_ENUMS[bit_lookup_name].get("EnumBitValues", []):
+                bit = bit_entry.get("Bit")
+                label = bit_entry.get("Name")
+                if bit is None or label is None:
+                    continue
+                try:
+                    bit_lookup_values[int(bit)] = label
+                except (TypeError, ValueError):
+                    continue
+
+        entries.append({
+            "value": value,
+            "name": name,
+            "field_type": field_type,
+            "bits": bits,
+            "signed": bool(entry.get("Signed", False)),
+            "resolution": entry.get("Resolution", 1),
+            "unit": entry.get("Unit"),
+            "lookup_values": lookup_values,
+            "bit_lookup_values": bit_lookup_values,
+        })
+    return entries
+
 def parse_field(field, pgn_full):
     pgn = pgn_full["PGN"]
     proto_prefix = pgn_full.get("_ProtoPrefix", f"nmea-2000-{pgn}")
@@ -99,6 +161,164 @@ def parse_field(field, pgn_full):
         else:
             pass # TODO Handle those types
         return [], [], [], False
+
+    ######### Dynamic field key
+    if field["FieldType"] == "DYNAMIC_FIELD_KEY":
+        if "BitOffset" not in field or "BitLength" not in field:
+            print(f"{print_format} Missing BitOffset or BitLength")
+            return [], [], [], False
+
+        bit_offset = int(field["BitOffset"])
+        bit_length = int(field["BitLength"])
+        if bit_length > 32:
+            print(f"{print_format} dynamic key bit length too long")
+            return [], [], [], False
+
+        proto_type = "ProtoField.uint8" if bit_length <= 8 else "ProtoField.uint16" if bit_length <= 16 else "ProtoField.uint32"
+        proto = f'''local {field["Id"]} = {proto_type}("{proto_prefix}.{field["Id"]}", "{field["Name"]}")'''
+        lookup_name = field.get("LookupFieldTypeEnumeration")
+        type_entries = get_dynamic_field_type_entries(lookup_name) if lookup_name else []
+        type_map = f"dynamic_types_{field['Id']}"
+        map_entries = []
+        for entry in type_entries:
+            spec = [f'name = "{lua_escape(entry["name"])}"']
+            if entry["field_type"]:
+                spec.append(f'field_type = "{lua_escape(entry["field_type"])}"')
+            if entry["bits"] is not None:
+                spec.append(f'bits = {entry["bits"]}')
+            spec.append(f'signed = {str(entry["signed"]).lower()}')
+            spec.append(f'resolution = {entry["resolution"]}')
+            if entry["unit"]:
+                spec.append(f'unit = "{lua_escape(entry["unit"])}"')
+            if entry["lookup_values"]:
+                lookup_values = ", ".join(
+                    f'[{value}] = "{lua_escape(label)}"'
+                    for value, label in sorted(entry["lookup_values"].items())
+                )
+                spec.append(f'lookup = {{{lookup_values}}}')
+            if entry["bit_lookup_values"]:
+                bit_lookup_values = ", ".join(
+                    f'[{bit}] = "{lua_escape(label)}"'
+                    for bit, label in sorted(entry["bit_lookup_values"].items())
+                )
+                spec.append(f'bit_lookup = {{{bit_lookup_values}}}')
+            map_entries.append(f'[{entry["value"]}] = {{{", ".join(spec)}}}')
+
+        proto_types = f"local {type_map} = {{{', '.join(map_entries)}}}"
+        tree = f'''local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset}, {bit_length})
+    local {field["Id"]}_tree = subtree:add({field["Id"]}, rng_{field["Id"]}, v_{field["Id"]})
+    local {field["Id"]}_type = {type_map}[v_{field["Id"]}]
+    if {field["Id"]}_type then {field["Id"]}_tree:append_text(" (" .. {field["Id"]}_type.name .. ")") end'''
+        return [proto, proto_types] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, True
+
+    ######### Dynamic field length
+    elif field["FieldType"] == "DYNAMIC_FIELD_LENGTH":
+        if "BitOffset" not in field or "BitLength" not in field:
+            print(f"{print_format} Missing BitOffset or BitLength")
+            return [], [], [], False
+
+        bit_offset = int(field["BitOffset"])
+        bit_length = int(field["BitLength"])
+        if bit_length > 32:
+            print(f"{print_format} dynamic length bit length too long")
+            return [], [], [], False
+
+        proto_type = "ProtoField.uint8" if bit_length <= 8 else "ProtoField.uint16" if bit_length <= 16 else "ProtoField.uint32"
+        proto = f'''local {field["Id"]} = {proto_type}("{proto_prefix}.{field["Id"]}", "{field["Name"]}")'''
+        tree = f'''local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset}, {bit_length})
+    subtree:add({field["Id"]}, rng_{field["Id"]}, v_{field["Id"]})'''
+        return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, True
+
+    ######### Dynamic field value
+    elif field["FieldType"] == "DYNAMIC_FIELD_VALUE":
+        if "BitOffset" not in field:
+            print(f"{print_format} Missing BitOffset")
+            return [], [], [], False
+
+        bit_offset = int(field["BitOffset"])
+        if bit_offset % 8 != 0:
+            print(f"{print_format} BitOffset not divisible by 8")
+            return [], [], [], False
+
+        previous_fields = [
+            f for f in pgn_full.get("Fields", [])
+            if int(f.get("Order", 0)) < int(field.get("Order", 0))
+        ]
+        length_field = next(
+            (f for f in reversed(previous_fields) if f.get("FieldType") == "DYNAMIC_FIELD_LENGTH"),
+            None,
+        )
+        key_field = next(
+            (f for f in reversed(previous_fields) if f.get("FieldType") == "DYNAMIC_FIELD_KEY"),
+            None,
+        )
+
+        proto = f'''local {field["Id"]} = ProtoField.bytes("{proto_prefix}.{field["Id"]}", "{field["Name"]}")'''
+        start = f"str_offset + {bit_offset // 8}"
+        length_lines = []
+        if length_field and "BitOffset" in length_field and "BitLength" in length_field:
+            length_id = length_field["Id"]
+            overhead = int(length_field.get("DynamicFieldLengthOverhead", 0))
+            length_lines.append(
+                f"local byte_len_{field['Id']} = math.max(v_{length_id} - {overhead}, 0)"
+            )
+        elif key_field and "LookupFieldTypeEnumeration" in key_field:
+            key_id = key_field["Id"]
+            length_lines.extend([
+                f"local spec_{field['Id']} = dynamic_types_{key_id}[v_{key_id}]",
+                f"local byte_len_{field['Id']} = spec_{field['Id']} and spec_{field['Id']}.bits and math.ceil(spec_{field['Id']}.bits / 8) or math.max(buffer:len() - start_{field['Id']}, 0)",
+            ])
+        else:
+            length_lines.append(
+                f"local byte_len_{field['Id']} = math.max(buffer:len() - start_{field['Id']}, 0)"
+            )
+
+        tree_lines = [
+            f"local start_{field['Id']} = math.min(math.max({start}, 0), buffer:len())",
+            *length_lines,
+            f"local available_{field['Id']} = math.max(buffer:len() - start_{field['Id']}, 0)",
+            f"byte_len_{field['Id']} = math.min(byte_len_{field['Id']}, available_{field['Id']})",
+            f"local payload_{field['Id']} = buffer(start_{field['Id']}, byte_len_{field['Id']})",
+            f"local {field['Id']}_tree = subtree:add({field['Id']}, payload_{field['Id']})",
+        ]
+        if key_field and "LookupFieldTypeEnumeration" in key_field:
+            key_id = key_field["Id"]
+            tree_lines.extend([
+                f"local spec_{field['Id']} = dynamic_types_{key_id}[v_{key_id}]",
+                f"if spec_{field['Id']} then",
+                f"    local detail_{field['Id']} = spec_{field['Id']}.name",
+                f"    local bits_{field['Id']} = spec_{field['Id']}.bits",
+                f"    local raw_{field['Id']} = nil",
+                f"    if spec_{field['Id']}.field_type == \"FLOAT\" and bits_{field['Id']} == 32 and byte_len_{field['Id']} >= 4 then",
+                f"        raw_{field['Id']} = payload_{field['Id']}(0, 4):le_float()",
+                f"    elseif bits_{field['Id']} and bits_{field['Id']} <= 32 and byte_len_{field['Id']} * 8 >= bits_{field['Id']} then",
+                f"        raw_{field['Id']} = read_bits_le(payload_{field['Id']}, 0, bits_{field['Id']})",
+                f"        if spec_{field['Id']}.signed and raw_{field['Id']} >= 2^(bits_{field['Id']} - 1) then raw_{field['Id']} = raw_{field['Id']} - 2^bits_{field['Id']} end",
+                f"        raw_{field['Id']} = raw_{field['Id']} * (spec_{field['Id']}.resolution or 1)",
+                f"    end",
+                f"    if spec_{field['Id']}.bit_lookup then",
+                f"        local active_bits_{field['Id']} = {{}}",
+                f"        for bit_{field['Id']} = 0, (bits_{field['Id']} or byte_len_{field['Id']} * 8) - 1 do",
+                f"            local label_{field['Id']} = spec_{field['Id']}.bit_lookup[bit_{field['Id']}]",
+                f"            local byte_index_{field['Id']} = math.floor(bit_{field['Id']} / 8)",
+                f"            if label_{field['Id']} and byte_index_{field['Id']} < byte_len_{field['Id']} then",
+                f"                local bit_value_{field['Id']} = math.floor(payload_{field['Id']}(byte_index_{field['Id']}, 1):uint() / 2^(bit_{field['Id']} % 8)) % 2",
+                f"                if bit_value_{field['Id']} == 1 then table.insert(active_bits_{field['Id']}, label_{field['Id']}) end",
+                f"            end",
+                f"        end",
+                f"        if #active_bits_{field['Id']} > 0 then detail_{field['Id']} = detail_{field['Id']} .. \": \" .. table.concat(active_bits_{field['Id']}, \", \") end",
+                f"    elseif raw_{field['Id']} ~= nil and spec_{field['Id']}.lookup and spec_{field['Id']}.lookup[raw_{field['Id']}] then",
+                f"        detail_{field['Id']} = detail_{field['Id']} .. \": \" .. spec_{field['Id']}.lookup[raw_{field['Id']}]",
+                f"    elseif raw_{field['Id']} ~= nil then",
+                f"        detail_{field['Id']} = detail_{field['Id']} .. \": \" .. string.format(\"%.10g\", raw_{field['Id']})",
+                f"        if spec_{field['Id']}.unit then detail_{field['Id']} = detail_{field['Id']} .. \" \" .. spec_{field['Id']}.unit end",
+                f"    end",
+                f"    {field['Id']}_tree:append_text(\" (\" .. detail_{field['Id']} .. \")\")",
+                f"end",
+            ])
+
+        tree = "\n    ".join(tree_lines)
+        return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, True
 
     # PGN specific
     if pgn_full["PGN"] == 60928:
