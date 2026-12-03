@@ -4,8 +4,9 @@ import json
 import os
 import argparse
 import re
+import glob
+from collections import defaultdict
 
-UNSUPPORTED = [130817, 130818]
 LUA_KEYWORDS = {
     "and", "break", "do", "else", "elseif", "end", "false", "for", "function",
     "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return",
@@ -41,18 +42,52 @@ def get_bitmask(length, offset): # Note Litle endian
         offset -= 1
     return hex(mask)
 
-def sanitize_lua_identifier(identifier):
-    if identifier.startswith("1st"):
-        identifier = "first" + identifier[3:]
-    identifier = re.sub(r"[^0-9A-Za-z_]", "_", identifier)
-    if not identifier:
-        identifier = "field"
-    if identifier[0].isdigit() or identifier in LUA_KEYWORDS:
-        identifier = f"field_{identifier}"
-    return identifier
+def lua_escape(value):
+    return str(value).replace("\\", "\\\\").replace('"', '\\"')
+
+def lua_identifier(value):
+    value = re.sub(r'[^0-9A-Za-z_]', '_', str(value))
+    if not value:
+        value = "field"
+    if value[0].isdigit() or value in LUA_KEYWORDS:
+        value = "_" + value
+    return value
+
+def file_suffix(value):
+    value = re.sub(r'[^0-9A-Za-z_]+', '_', str(value)).strip('_')
+    return value or "variant"
+
+def get_match_fields(pgn_full):
+    matches = []
+    for field in pgn_full.get("Fields", []):
+        if "Match" not in field:
+            continue
+        if "BitOffset" not in field or "BitLength" not in field:
+            continue
+        matches.append({
+            "id": field["Id"],
+            "bit_offset": int(field["BitOffset"]),
+            "bit_length": int(field["BitLength"]),
+            "matches": [int(field["Match"])],
+        })
+    return matches
+
+def get_lookup_entries(lookup_name):
+    entries = []
+    lookup = LOOKUP_ENUMS.get(lookup_name)
+    if not lookup:
+        return entries
+    for entry in lookup.get("EnumValues", []):
+        value = entry.get("Value")
+        name = entry.get("Name")
+        if value is None or name is None:
+            continue
+        entries.append((int(value), lua_escape(name)))
+    return entries
 
 def parse_field(field, pgn_full):
     pgn = pgn_full["PGN"]
+    proto_prefix = pgn_full.get("_ProtoPrefix", f"nmea-2000-{pgn}")
     print_format = f"""{pgn:<6} {pgn_full["Id"]:<59} {field["Id"]:<31} {field["FieldType"]:<20}"""
     extra_protos = []
     extra_trees = []
@@ -69,7 +104,7 @@ def parse_field(field, pgn_full):
     if pgn_full["PGN"] == 60928:
         if field["Id"] == "uniqueNumber":
             extra_protos.append(
-                'local uniqueNumber_hex = ProtoField.uint32("nmea-2000-60928.uniqueNumber_hex", "Unique Number (HEX)", base.HEX)'
+                f'local uniqueNumber_hex = ProtoField.uint32("{proto_prefix}.uniqueNumber_hex", "Unique Number (HEX)", base.HEX)'
             )
             extra_trees.append(f"""subtree:add(uniqueNumber_hex, rng_{field["Id"]}, v_{field["Id"]})""")
             extra_names.append("uniqueNumber_hex")
@@ -88,7 +123,7 @@ def parse_field(field, pgn_full):
             scale = field.get("Resolution", 1)
             signed = field.get("Signed", False)
 
-            proto = f"""local {field["Id"]} = ProtoField.double("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+            proto = f"""local {field["Id"]} = ProtoField.double("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
 
             tree = f"""local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset}, {bit_length})
     {"if v_"+field["Id"]+" >= 2^(" + str(bit_length-1) + ") then v_"+field["Id"]+" = v_"+field["Id"]+" - 2^" + str(bit_length) + " end" if signed else ""}
@@ -109,7 +144,7 @@ def parse_field(field, pgn_full):
 
         if "Resolution" in field:
             scale = field["Resolution"]
-            proto = f"""local {field["Id"]} = ProtoField.double("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+            proto = f"""local {field["Id"]} = ProtoField.double("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
 
             if "Signed" not in field: # NOTE default unsigned for DATE/TIME/DURATION/PGN/ISO_NAME/MMSI
                 field["Signed"] = False
@@ -131,7 +166,7 @@ def parse_field(field, pgn_full):
         assert int(field["BitLength"]) == 32
         assert field["Signed"] == True
 
-        proto = f"""local {field["Id"]} = ProtoField.float("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+        proto = f"""local {field["Id"]} = ProtoField.float("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
 
         tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {int(field["BitOffset"]) // 8}, {int(field["BitLength"]) // 8}))"""
 
@@ -164,7 +199,7 @@ def parse_field(field, pgn_full):
         else:
             proto_type = "ProtoField.uint32"
 
-        proto = f"""local {field["Id"]} = {proto_type}("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+        proto = f"""local {field["Id"]} = {proto_type}("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
 
         tree_lines = [
             f"""local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset}, {bit_length})""",
@@ -190,7 +225,7 @@ def parse_field(field, pgn_full):
                     bit_label = bit_label.replace("\\", "\\\\").replace("\"", "\\\"")
                     bit_var = f"""{field["Id"]}_bit_{bit_num}"""
                     bit_proto_lines.append(
-                        f"""local {bit_var} = ProtoField.bool("nmea-2000-{pgn}.{field["Id"]}.bit_{bit_num}", "{bit_label}", base.NONE)"""
+                        f"""local {bit_var} = ProtoField.bool("{proto_prefix}.{field["Id"]}.bit_{bit_num}", "{bit_label}", base.NONE)"""
                     )
                     bit_tree_lines.append(
                         f"""    {field["Id"]}_tree:add({bit_var}, rng_{field["Id"]}, math.floor(v_{field["Id"]} / 2^{bit_num}) % 2 == 1)"""
@@ -230,7 +265,7 @@ def parse_field(field, pgn_full):
 
         simple_mask = bit_length <= 8 and bit_offset % 8 == 0 and (bit_offset - bit_start) % 8 == 0
         proto_type = "ProtoField.uint8" if simple_mask else "ProtoField.uint32"
-        proto = f"""local {field["Id"]} = {proto_type}("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+        proto = f"""local {field["Id"]} = {proto_type}("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
 
         tree_lines = [
             f"""local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset}, {bit_length})""",
@@ -369,7 +404,7 @@ def parse_field(field, pgn_full):
             length_bit_length = int(length_field["BitLength"])
             byte_offset = bit_offset // 8
 
-            proto = f"""local {field["Id"]} = ProtoField.bytes("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}")"""
+            proto = f"""local {field["Id"]} = ProtoField.bytes("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
 
             tree = f"""local v_bits_{field["Id"]} = read_bits_le(buffer, {length_bit_offset}, {length_bit_length})
     local start_{field["Id"]} = str_offset + {byte_offset}
@@ -397,7 +432,7 @@ def parse_field(field, pgn_full):
             else:
                 proto_type = "ProtoField.uint64"
 
-            proto = f"""local {field["Id"]} = {proto_type}("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}", base.HEX)"""
+            proto = f"""local {field["Id"]} = {proto_type}("{proto_prefix}.{field["Id"]}", "{field["Name"]}", base.HEX)"""
             tree = f"""local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset}, {bit_length})
     subtree:add({field["Id"]}, rng_{field["Id"]}, v_{field["Id"]})"""
             return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, True
@@ -408,7 +443,7 @@ def parse_field(field, pgn_full):
 
         byte_len = (bit_length + 7) // 8
         byte_offset = bit_offset // 8
-        proto = f"""local {field["Id"]} = ProtoField.bytes("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}")"""
+        proto = f"""local {field["Id"]} = ProtoField.bytes("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
         tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {byte_offset}, {byte_len}))"""
 
         return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, False
@@ -423,7 +458,7 @@ def parse_field(field, pgn_full):
         assert int(field["BitOffset"]) % 8 == 0
         assert int(field["BitLength"]) % 8 == 0
 
-        proto = f"""local {field["Id"]} = ProtoField.string("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+        proto = f"""local {field["Id"]} = ProtoField.string("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
 
         tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {int(field["BitOffset"]) // 8}, {int(field["BitLength"]) // 8}))"""
 
@@ -445,7 +480,7 @@ def parse_field(field, pgn_full):
         byte_offset = bit_offset // 8
         byte_len = bit_length // 8
 
-        proto = f"""local {field["Id"]} = ProtoField.string("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}")"""
+        proto = f"""local {field["Id"]} = ProtoField.string("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
 
         tree = f"""local raw_{field["Id"]} = buffer(str_offset + {byte_offset}, {byte_len})
     local digits_{field["Id"]} = {{}}
@@ -472,7 +507,7 @@ def parse_field(field, pgn_full):
         assert "BitStart" not in field or int(field["BitStart"]) == 0
         assert int(field["BitOffset"]) % 8 == 0
 
-        proto = f"""local {field["Id"]} = ProtoField.string("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+        proto = f"""local {field["Id"]} = ProtoField.string("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
         byte_offset = int(field["BitOffset"]) // 8
 
         if field["FieldType"] == "STRING_LAU":
@@ -518,11 +553,11 @@ def parse_field(field, pgn_full):
             return [], [], [], False
 
         if bit_length <= 8 and bit_offset % 8 == 0 and (bit_offset - bit_start) % 8 == 0:
-            proto = f"""local {field["Id"]} = ProtoField.uint8("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}")"""
+            proto = f"""local {field["Id"]} = ProtoField.uint8("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
             tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {bit_offset // 8}, 1))"""
             return [proto], [tree], [field["Id"]], False
 
-        proto = f"""local {field["Id"]} = ProtoField.uint32("nmea-2000-{pgn}.{field["Id"]}", "{field["Name"]}")"""
+        proto = f"""local {field["Id"]} = ProtoField.uint32("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
         tree = f"""local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset}, {bit_length})
     subtree:add({field["Id"]}, rng_{field["Id"]}, v_{field["Id"]})"""
 
@@ -564,63 +599,8 @@ LOOKUP_FIELD_TYPE_ENUMS = {
     if "Name" in entry
 }
 
-# Parse NMEA2000 definition
-created = []
-print(f"""PGN{"":<3} PGN_Id{"":<53} FieldId{"":<24} FieldType{"":<11} Error""")
-for pgn in data["PGNs"]:
-
-    if pgn["PGN"] in UNSUPPORTED:
-        print(f"{pgn["PGN"]:<6} {"":<112} Unsupported PGN""")
-        # print(json.dumps(field, indent=4), pgn)
-        continue
-
-    created.append(pgn["PGN"])
-    fieldnames = []
-    proto_fields = []
-    tree_nodes = []
-    need_bit_helper = False
-
-    used_field_ids = set()
-    for field in pgn["Fields"]:
-        base_id = sanitize_lua_identifier(field["Id"])
-        field_id = base_id
-        suffix = 2
-        while field_id in used_field_ids:
-            field_id = f"{base_id}_{suffix}"
-            suffix += 1
-        field["Id"] = field_id
-        used_field_ids.add(field_id)
-
-    for field in pgn["Fields"]:
-        proto, tree, name, helper = parse_field(field, pgn)
-        proto_fields += proto
-        tree_nodes += tree
-        fieldnames += name
-        need_bit_helper = need_bit_helper or helper
-
-    if pgn["PGN"] == 60928:
-        iso_name_proto = 'local isoName = ProtoField.uint64("nmea-2000-60928.isoName", "isoName", base.HEX)'
-        iso_name_tree = """local isoName_range = buffer(str_offset, 8)
-    subtree:add(isoName, isoName_range, isoName_range:le_uint64())"""
-        proto_fields.insert(0, iso_name_proto)
-        tree_nodes.insert(0, iso_name_tree)
-        fieldnames.insert(0, "isoName")
-
-    # Write pgn_***.lua files
-    with open(os.path.join(script_dir, f"pgn_{pgn['PGN']}.lua"), "w") as f:
-
-        f.write(f"""-- prevent wireshark loading this file as plugin
-if not _G['maritimedissector'] then return end
-
--- WARNING: This file is generated automatically by ./pgn.py --
-
-NMEA_2000_{pgn["PGN"]} = Proto("nmea-2000-{pgn["PGN"]}", "{pgn["Description"]} ({pgn["PGN"]})")\n""")
-
-        for field in proto_fields:
-            f.write(f"""{field}\n""")
-
-        if need_bit_helper:
-            f.write("""
+def write_bit_helper(f):
+    f.write("""
 local function read_bits_le(buf, bit_offset, bit_length)
     local byte_offset = math.floor(bit_offset / 8)
     local bit_in_byte = bit_offset % 8
@@ -636,20 +616,309 @@ local function read_bits_le(buf, bit_offset, bit_length)
 end
 """)
 
-        f.write(f"""\nNMEA_2000_{pgn["PGN"]}.fields = {{{",".join(fieldnames)}}}
+def generate_pgn_file(pgn, module_suffix=None):
+    pgn_id = pgn["PGN"]
+    lua_name = pgn.get("_LuaName", f"NMEA_2000_{pgn_id}")
+    proto_name = pgn.get("_ProtoName", f"nmea-2000-{pgn_id}")
+    proto_description = pgn["Description"]
+    if module_suffix:
+        proto_description += f" [{module_suffix}]"
+    module_file = f"pgn_{pgn_id}{'_' + module_suffix if module_suffix else ''}.lua"
 
-function NMEA_2000_{pgn["PGN"]}.dissector(buffer, pinfo, tree)
-    local subtree_title = "PGN {pgn["PGN"]} ({pgn["Description"]})"
-    local subtree = tree:add(NMEA_2000_{pgn["PGN"]}, buffer(), subtree_title)
+    fieldnames = []
+    proto_fields = []
+    tree_nodes = []
+    need_bit_helper = False
+    used_field_ids = set()
+
+    for field in pgn["Fields"]:
+        base_id = lua_identifier(field["Id"])
+        field_id = base_id
+        suffix = 2
+        while field_id in used_field_ids:
+            field_id = f"{base_id}_{suffix}"
+            suffix += 1
+        field["Id"] = field_id
+        used_field_ids.add(field_id)
+
+        proto, tree, name, helper = parse_field(field, pgn)
+        proto_fields += proto
+        tree_nodes += tree
+        fieldnames += name
+        need_bit_helper = need_bit_helper or helper
+
+    if pgn_id == 60928:
+        proto_prefix = pgn.get("_ProtoPrefix", f"nmea-2000-{pgn_id}")
+        iso_name_proto = f'local isoName = ProtoField.uint64("{proto_prefix}.isoName", "isoName", base.HEX)'
+        iso_name_tree = """local isoName_range = buffer(str_offset, 8)
+    subtree:add(isoName, isoName_range, isoName_range:le_uint64())"""
+        proto_fields.insert(0, iso_name_proto)
+        tree_nodes.insert(0, iso_name_tree)
+        fieldnames.insert(0, "isoName")
+
+    # Write pgn_***.lua files
+    with open(os.path.join(script_dir, module_file), "w") as f:
+
+        f.write(f"""-- prevent wireshark loading this file as plugin
+if not _G['maritimedissector'] then return end
+
+-- WARNING: This file is generated automatically by ./pgn.py --
+
+local proto = Proto("{proto_name}", "{lua_escape(proto_description)} ({pgn_id})")
+local pgn_dissector = {{}}
+pgn_dissector.description = "{lua_escape(pgn["Description"])}"
+""")
+
+        for field in proto_fields:
+            f.write(f"""{field}\n""")
+
+        match_fields = get_match_fields(pgn)
+        if need_bit_helper or match_fields:
+            write_bit_helper(f)
+
+        f.write(f"""\nproto.fields = {{{",".join(fieldnames)}}}
+
+function pgn_dissector.matches(buffer)
+""")
+        if match_fields:
+            for match in match_fields:
+                byte_offset = match["bit_offset"] // 8
+                byte_len = (match["bit_offset"] % 8 + match["bit_length"] + 7) // 8
+                match_condition = " and ".join(f"""v_{match["id"]} ~= {value}""" for value in match["matches"])
+                f.write(f"""    if buffer:len() < {byte_offset + byte_len} then return false end
+    local v_{match["id"]} = read_bits_le(buffer, {match["bit_offset"]}, {match["bit_length"]})
+    if {match_condition} then return false end
+""")
+            f.write("""    return true
+end
+""")
+        else:
+            f.write("""    return true
+end
+""")
+
+        f.write(f"""
+function pgn_dissector.describe(buffer)
+    if pgn_dissector.matches(buffer) then
+        return pgn_dissector.description
+    end
+
+    return nil
+end
+
+function pgn_dissector.dissector(buffer, pinfo, tree)
+    local subtree_title = "PGN {pgn_id} ({lua_escape(pgn["Description"])})"
+    local subtree = tree:add(proto, buffer(), subtree_title)
     local str_offset = 0\n\n""")
 
         for node in tree_nodes:
             f.write(f"""    {node}\n""")
 
-        f.write(f"""end
+        f.write(f"""    return true, pgn_dissector.description
+end
 
-return NMEA_2000_{pgn["PGN"]}
+return pgn_dissector
 """)
+    return module_file[:-4], lua_name, match_fields
+
+def generate_duplicate_dispatcher(pgn_id, variants, fallback_variant=None):
+    lua_name = f"NMEA_2000_{pgn_id}"
+    has_manufacturer_selector = any(
+        any(match["id"] == "manufacturerCode" for match in match_fields)
+        for _, _, match_fields in variants
+    )
+    manufacturer_entries = get_lookup_entries("MANUFACTURER_CODE") if has_manufacturer_selector else []
+    with open(os.path.join(script_dir, f"pgn_{pgn_id}.lua"), "w") as f:
+        f.write(f"""-- prevent wireshark loading this file as plugin
+if not _G['maritimedissector'] then return end
+
+-- WARNING: This file is generated automatically by ./pgn.py --
+
+local variants = {{
+""")
+        for variant in variants:
+            module_name, _, _ = variant
+            f.write(f"""    require "maritime-modules.proto.pgn.{module_name}",
+""")
+        f.write("""}
+""")
+        if fallback_variant:
+            f.write(f"""local fallback = require "maritime-modules.proto.pgn.{fallback_variant[0]}"
+""")
+        else:
+            f.write("""local fallback = nil
+""")
+        if manufacturer_entries:
+            f.write(f"""
+local manufacturer_lookup = {{{", ".join(f"[{value}] = \"{name}\"" for value, name in manufacturer_entries)}}}
+
+local function read_bits_le(buf, bit_offset, bit_length)
+    local byte_offset = math.floor(bit_offset / 8)
+    local bit_in_byte = bit_offset % 8
+    local needed_bits = bit_in_byte + bit_length
+    local byte_len = math.ceil(needed_bits / 8)
+    local raw
+    if byte_len <= 4 then
+        raw = buf(byte_offset, byte_len):le_uint()
+    else
+        raw = buf(byte_offset, byte_len):le_uint64():tonumber()
+    end
+    return math.floor(raw / 2^bit_in_byte) % 2^bit_length, buf(byte_offset, byte_len)
+end
+
+local function describe_unknown_manufacturer(buffer)
+    if buffer:len() < 2 then return nil end
+    local manufacturer_code = read_bits_le(buffer, 0, 11)
+    local manufacturer = manufacturer_lookup[manufacturer_code]
+    if manufacturer ~= nil then
+        return manufacturer .. ": Unknown"
+    end
+
+    return "Manufacturer " .. manufacturer_code .. ": Unknown"
+end
+""")
+        else:
+            f.write("""
+local function describe_unknown_manufacturer(buffer)
+    return nil
+end
+""")
+
+        f.write(f"""
+{lua_name} = {{}}
+
+function {lua_name}.describe(buffer)
+    for _, variant in ipairs(variants) do
+        local description = variant.describe(buffer)
+        if description ~= nil then
+            return description
+        end
+    end
+
+    if fallback ~= nil then
+        return fallback.describe(buffer)
+    end
+
+    local unknown_manufacturer_description = describe_unknown_manufacturer(buffer)
+    if unknown_manufacturer_description ~= nil then
+        return unknown_manufacturer_description
+    end
+
+    return nil
+end
+
+function {lua_name}.dissector(buffer, pinfo, tree)
+    for _, variant in ipairs(variants) do
+        if variant.matches(buffer) then
+            local ok, description = variant.dissector(buffer, pinfo, tree)
+            return ok, description
+        end
+    end
+
+    if fallback ~= nil and fallback.matches(buffer) then
+        local ok, description = fallback.dissector(buffer, pinfo, tree)
+        return ok, description
+    end
+
+    if describe_unknown_manufacturer(buffer) ~= nil then
+        return false
+    end
+
+    return false
+end
+
+return {lua_name}
+""")
+
+def match_specificity(pgn):
+    return len(match_constraints(pgn))
+
+
+def match_constraints(pgn):
+    constraints = {}
+    for field in pgn.get("Fields", []):
+        if "Match" not in field or "BitOffset" not in field or "BitLength" not in field:
+            continue
+        start = int(field["BitOffset"])
+        bit_length = int(field["BitLength"])
+        value = int(field["Match"])
+        for bit_index in range(bit_length):
+            constraints[start + bit_index] = (value >> bit_index) & 1
+    return constraints
+
+
+def match_rules_overlap(first, second):
+    first_constraints = match_constraints(first)
+    second_constraints = match_constraints(second)
+    return all(
+        bit not in second_constraints or second_constraints[bit] == value
+        for bit, value in first_constraints.items()
+    )
+
+
+# Parse NMEA2000 definition
+created = []
+pgn_groups = defaultdict(list)
+print(f"""PGN{"":<3} PGN_Id{"":<53} FieldId{"":<24} FieldType{"":<11} Error""")
+for pgn in data["PGNs"]:
+    pgn_groups[pgn["PGN"]].append(pgn)
+
+# Remove old generated modules so a later run with a different Canboat
+# version cannot leave unreferenced variant dissectors behind.
+for generated_file in glob.glob(os.path.join(script_dir, "pgn_[0-9]*.lua")):
+    os.remove(generated_file)
+
+for pgn_id, pgns in pgn_groups.items():
+    created.append(pgn_id)
+    if len(pgns) == 1:
+        pgns[0]["_LuaName"] = f"NMEA_2000_{pgn_id}"
+        pgns[0]["_ProtoName"] = f"nmea-2000-{pgn_id}"
+        pgns[0]["_ProtoPrefix"] = f"nmea-2000-{pgn_id}"
+        generate_pgn_file(pgns[0])
+        continue
+
+    variants = []
+    fallback_variants = []
+    used_suffixes = set()
+    # Check the most discriminating definitions first. Canboat's explicit
+    # Fallback definition is emitted separately and used only if none match.
+    ordered_pgns = sorted(
+        pgns,
+        key=lambda pgn: (bool(pgn.get("Fallback")), -match_specificity(pgn)),
+    )
+    specific_pgns = [
+        pgn for pgn in ordered_pgns
+        if not pgn.get("Fallback") and match_specificity(pgn) > 0
+    ]
+    for index, first in enumerate(specific_pgns):
+        for second in specific_pgns[index + 1:]:
+            if (
+                match_specificity(first) == match_specificity(second)
+                and match_rules_overlap(first, second)
+            ):
+                print(
+                    f"{pgn_id:<6} {first['Id']} / {second['Id']} "
+                    "Overlapping Match selectors; Canboat order is retained"
+                )
+    for index, pgn in enumerate(ordered_pgns, start=1):
+        suffix = file_suffix(pgn.get("Id", f"variant_{index}"))
+        if suffix in used_suffixes:
+            suffix = f"{suffix}_{index}"
+        used_suffixes.add(suffix)
+        lua_suffix = lua_identifier(suffix)
+        pgn["_LuaName"] = f"NMEA_2000_{pgn_id}_{lua_suffix}"
+        pgn["_ProtoName"] = f"nmea-2000-{pgn_id}-{suffix}"
+        pgn["_ProtoPrefix"] = f"nmea-2000-{pgn_id}-{suffix}"
+        generated_variant = generate_pgn_file(pgn, suffix)
+        if pgn.get("Fallback"):
+            fallback_variants.append(generated_variant)
+        else:
+            variants.append(generated_variant)
+
+    if len(fallback_variants) > 1:
+        print(f"{pgn_id:<6} Multiple Canboat fallback definitions; using {fallback_variants[0][0]}")
+    fallback_variant = fallback_variants[0] if fallback_variants else None
+    generate_duplicate_dispatcher(pgn_id, variants, fallback_variant)
 
 with open(os.path.join(script_dir, "pgn.lua"), "w") as f:
     f.write(f"""-- prevent wireshark loading this file as plugin
@@ -672,11 +941,24 @@ local pgn_dissector = {{}}
     for c in unique_created:
         f.write(f"NMEA_2000_{c} = require \"maritime-modules.proto.pgn.pgn_{c}\"\n")
 
-    f.write(f"""\nfunction pgn_dissector.dissector(buffer, pinfo, tree, pgn)\n""")
+    f.write(f"""\nfunction pgn_dissector.describe(buffer, pgn)\n""")
 
     for idx, c in enumerate(unique_created):
         f.write(f"""    {"if" if idx == 0 else "elseif"} pgn == {c} then
-        NMEA_2000_{c}.dissector(buffer, pinfo, tree)\n""")
+        return NMEA_2000_{c}.describe(buffer)\n""")
+
+    f.write(f"""    else
+        return nil
+    end
+end
+
+function pgn_dissector.dissector(buffer, pinfo, tree, pgn)\n""")
+
+    for idx, c in enumerate(unique_created):
+        f.write(f"""    {"if" if idx == 0 else "elseif"} pgn == {c} then
+        local ok, description = NMEA_2000_{c}.dissector(buffer, pinfo, tree)
+        if ok == false then return false end
+        return true, description\n""")
 
     f.write(f"""    else
         return false
