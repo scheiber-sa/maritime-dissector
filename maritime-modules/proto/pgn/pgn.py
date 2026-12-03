@@ -45,6 +45,13 @@ def get_bitmask(length, offset): # Note Litle endian
 def lua_escape(value):
     return str(value).replace("\\", "\\\\").replace('"', '\\"')
 
+def get_address_annotation(raw_value, tree_item):
+    return (
+        f'if {raw_value} <= 253 then {tree_item}:append_text(" (Claimable device address)")\n'
+        f'    elseif {raw_value} == 254 then {tree_item}:append_text(" (Null address: device has not claimed or cannot claim an address)")\n'
+        f'    elseif {raw_value} == 255 then {tree_item}:append_text(" (Global address: broadcast / all devices)") end'
+    )
+
 def lua_identifier(value):
     value = re.sub(r'[^0-9A-Za-z_]', '_', str(value))
     if not value:
@@ -330,7 +337,7 @@ def parse_field(field, pgn_full):
             extra_names.append("uniqueNumber_hex")
 
     ######### Integer
-    if field["FieldType"] in ["NUMBER", "DATE", "TIME", "DURATION", "PGN", "ISO_NAME", "MMSI"]: # uint8 uint16 uint32 int8 ...
+    if field["FieldType"] in ["NUMBER", "DATE", "TIME", "DURATION", "PGN", "ISO_NAME", "MMSI", "ADDRESS"]: # uint8 uint16 uint32 int8 ...
         if "BitOffset" not in field or "BitLength" not in field:
             print(f"{print_format} Missing BitOffset or BitLength")
             return [], [], [], False
@@ -347,7 +354,8 @@ def parse_field(field, pgn_full):
 
             tree = f"""local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset}, {bit_length})
     {"if v_"+field["Id"]+" >= 2^(" + str(bit_length-1) + ") then v_"+field["Id"]+" = v_"+field["Id"]+" - 2^" + str(bit_length) + " end" if signed else ""}
-    subtree:add({field["Id"]}, rng_{field["Id"]}, v_{field["Id"]} * {scale})"""
+    local tree_{field["Id"]} = subtree:add({field["Id"]}, rng_{field["Id"]}, v_{field["Id"]} * {scale})
+    {get_address_annotation(f'v_{field["Id"]}', f'tree_{field["Id"]}') if field["FieldType"] == "ADDRESS" else ""}"""
 
             return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, True
 
@@ -370,9 +378,20 @@ def parse_field(field, pgn_full):
                 field["Signed"] = False
 
             if field["Signed"]:
-                tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {int(field["BitOffset"]) // 8}, {int(field["BitLength"]) // 8}), buffer(str_offset + {int(field["BitOffset"]) // 8}, {int(field["BitLength"]) // 8}):le_int{"64():tonumber" if field["BitLength"] == "64" else ""}() * {scale})"""
+                value_reader = f'le_int{"64():tonumber" if field["BitLength"] == "64" else ""}'
             else:
-                tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {int(field["BitOffset"]) // 8}, {int(field["BitLength"]) // 8}), buffer(str_offset + {int(field["BitOffset"]) // 8}, {int(field["BitLength"]) // 8}):le_uint{"64():tonumber" if field["BitLength"] == "64" else ""}() * {scale})"""
+                value_reader = f'le_uint{"64():tonumber" if field["BitLength"] == "64" else ""}'
+
+            byte_offset = int(field["BitOffset"]) // 8
+            byte_length = int(field["BitLength"]) // 8
+            value_expression = f'buffer(str_offset + {byte_offset}, {byte_length}):{value_reader}()'
+            if field["FieldType"] == "ADDRESS":
+                address_annotation = get_address_annotation(f'address_{field["Id"]}', f'tree_{field["Id"]}')
+                tree = f"""local address_{field["Id"]} = {value_expression}
+    local tree_{field["Id"]} = subtree:add({field["Id"]}, buffer(str_offset + {byte_offset}, {byte_length}), address_{field["Id"]} * {scale})
+    {address_annotation}"""
+            else:
+                tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {byte_offset}, {byte_length}), {value_expression} * {scale})"""
 
         else:
             assert False
