@@ -1,0 +1,129 @@
+# NMEA 2000 dissector generator: remaining work
+
+This list reflects the generator and the Canboat `v10.0.0` definition at
+`/home/aaillet/work/canboat/docs/canboat.json`. It is an implementation plan,
+not a claim that the listed behavior has already been validated in Wireshark.
+See [AGENTS.md](./AGENTS.md) for repository context and generation commands.
+
+## Current state
+
+Already implemented on the current branch:
+
+- Multiple Canboat definitions for one PGN, with generated variant dissectors
+  and a dispatcher. The dispatcher checks `Match` selectors, orders more
+  specific variants first, supports a `Fallback` definition, and reports
+  overlapping selectors. See
+  [pgn.py](./maritime-modules/proto/pgn/pgn.py).
+- Canboat `DYNAMIC_FIELD_KEY`, `DYNAMIC_FIELD_LENGTH`, and
+  `DYNAMIC_FIELD_VALUE` fields.
+- `ADDRESS` values as numeric fields, with display annotations for claimable
+  addresses `0..253`, null address `254`, and global address `255`.
+- `FLOAT` is recognized for static fields and dynamic values; the generator
+  does not report it as an unsupported type.
+
+The last available generation audit against the v10.0.0 JSON reported 193
+diagnostic lines:
+
+- 19 unsupported `FIELD_INDEX`/`VARIABLE` fields, clustered in PGN 126208.
+- 173 field-generation diagnostics: 152 missing offsets/lengths, 18 reserved
+  fields too long for the current rendering, and 3 unaligned `BINARY` fields.
+  The missing-layout cases are concentrated in variable-position layouts,
+  including PGNs 126208, 129808, and 130561–130563.
+- One overlapping `Match` selector warning. Canboat source order is currently
+  retained for selectors with equal specificity.
+
+These are generator diagnostics, not all necessarily runtime failures. Some
+fields are intentionally omitted by the current generator. Regenerate against
+the exact JSON snapshot before comparing future counts. The generated Lua
+currently has **not** had complete runtime coverage against v10.0.0 captures;
+in particular, verify little-endian static `FLOAT` decoding and the new
+`ADDRESS` rendering in TShark/Wireshark.
+
+## Remaining work
+
+### 1. Close the Canboat v10.0.0 type and layout gaps
+
+- [ ] Inspect each `FIELD_INDEX` and `VARIABLE` use in PGN 126208. Determine
+  whether these are indexes into another PGN's definition, dependent-width
+  values, or both, and model their relationship explicitly before generating
+  them.
+- [ ] Handle layouts where a field's offset or length depends on preceding
+  variable-length fields. The current generator assumes explicit Canboat
+  `BitOffset`/`BitLength` in many handlers, so fields following variable
+  content can be skipped even when their encoding is known.
+- [ ] Review variable-length `BINARY`, `STRING`, lookup, and reserved/spare
+  fields. Define behavior for bit-aligned data, fields larger than one byte,
+  and lengths that come from an earlier field.
+- [ ] Review `BITLOOKUP` widths beyond the current integer-decoding limits and
+  larger reserved fields. Preserve raw values where meaningful instead of
+  silently losing otherwise decodable data.
+- [ ] Validate every supported type against v10.0.0 definitions, including
+  signed/unsigned numbers, scaled values, enums, bit lookups, strings, binary,
+  `FLOAT`, `ADDRESS`, `DYNAMIC_FIELD_*`, and selector fields.
+- [ ] Verify `FLOAT` end to end using known byte vectors for 32-bit little-
+  endian values, including sign, fractional values, and any sentinel or
+  resolution semantics Canboat documents.
+- [ ] Verify `ADDRESS` on representative PGNs and raw values `0`, `253`, `254`,
+  and `255`; ensure the annotation does not alter the numeric field value.
+
+### 2. Validate multiple-definition PGNs
+
+- [ ] Add or identify packet vectors for each dispatcher path: each explicit
+  variant, fallback, no matching selector, unknown manufacturer, and
+  truncated selector data.
+- [ ] Validate selectors that use the manufacturer ID plus a later
+  manufacturer-specific discriminator. Ensure the correct definition is
+  selected and only its fields are registered/displayed.
+- [ ] Review overlapping selectors. Confirm whether source ordering is the
+  intended resolution for equal-specificity overlaps; otherwise make the
+  ambiguity explicit and avoid presenting the selected definition as certain.
+- [ ] Check that regeneration removes stale variant files when a definition
+  disappears or changes ID.
+- [ ] Check duplicate field IDs and Lua identifiers after sanitization for
+  collisions within and across variants.
+
+### 3. Evaluate a generator redesign
+
+Do this evaluation before expanding the existing field handlers further:
+
+- [ ] Write down a normalized intermediate representation for PGNs and
+  fields. It should represent fixed offsets, cursor-relative fields,
+  variable lengths, repetition, type-dependent payloads, selectors, and
+  fallback definitions separately from Lua output details.
+- [ ] Prototype cursor-based parsing for variable layouts, with explicit
+  bounds checks and a consistent result for truncated packets. Compare the
+  prototype against current generated Lua for fixed-layout PGNs.
+- [ ] Separate the stages conceptually (and, if useful, into modules): load
+  Canboat JSON; validate/normalize; select variants; emit Lua; report
+  diagnostics. Keep the public command-line interface stable where practical.
+- [ ] Replace ad hoc `print` diagnostics with structured diagnostics carrying
+  PGN, definition, field, reason, and severity. Offer a concise summary and a
+  strict mode suitable for CI while retaining a useful permissive mode for
+  partially supported databases.
+- [ ] Make output generation deterministic and safe: validate the whole input
+  before deleting existing generated files, write to temporary files before
+  replacing outputs, and remove only generator-owned outputs.
+- [ ] Decide whether splitting `pgn.py` into modules materially improves
+  maintainability after the intermediate representation and parser design are
+  clear. Avoid a mechanical file split that preserves the current hidden
+  coupling.
+- [ ] Record the design choice and trade-offs here before replacing the
+  current generator. Compare diagnostic quality, generated output diffs,
+  support coverage, and regression results.
+
+### 4. Regression checks and user-facing documentation
+
+- [ ] Add focused checks for generator behavior and representative generated
+  Lua. Cover static `FLOAT`, all `ADDRESS` boundaries, dynamic key/length/value
+  combinations, duplicate PGN dispatch, overlap diagnostics, fallback, and
+  malformed/truncated data.
+- [ ] Run the repository suite only after confirming the personal Wireshark
+  plugin directory does not contain this dissector; `tests/test.sh` rejects an
+  installed plugin because it can affect results.
+- [ ] Exercise representative v10.0.0 PCAPs with TShark and inspect decoded
+  fields and Lua errors. Update
+  [tests/nmea2000/INFO.md](./tests/nmea2000/INFO.md) with what was actually
+  validated.
+- [ ] Update the NMEA 2000 section of [README.md](./README.md) with the
+  supported type coverage and the exact Canboat source/version workflow.
+
