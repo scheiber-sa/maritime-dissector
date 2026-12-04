@@ -1,0 +1,739 @@
+[
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.000000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.000000000 UTC",
+          "frame.time_epoch": "1.000000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.000000000",
+          "frame.time_delta_displayed": "0.000000000",
+          "frame.time_relative": "0.000000000",
+          "frame.number": "1",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234362113",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "129045",
+          "nmea-2000.pgn_name": "User Datum",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "0",
+          "nmea-2000.len": "40",
+          "nmea-2000.frag_data": "00:00:00:00:00:00"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.001000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.001000000 UTC",
+          "frame.time_epoch": "1.001000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.001000000",
+          "frame.number": "2",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234362113",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "129045",
+          "nmea-2000.pgn_name": "User Datum",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "1",
+          "nmea-2000.frag_data": "00:00:00:00:00:00:00"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.002000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.002000000 UTC",
+          "frame.time_epoch": "1.002000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.002000000",
+          "frame.number": "3",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234362113",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "129045",
+          "nmea-2000.pgn_name": "User Datum",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "2",
+          "nmea-2000.frag_data": "00:a0:3f:00:00:20:c0"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.003000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.003000000 UTC",
+          "frame.time_epoch": "1.003000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.003000000",
+          "frame.number": "4",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234362113",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "129045",
+          "nmea-2000.pgn_name": "User Datum",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "3",
+          "nmea-2000.frag_data": "00:00:00:3f:00:00:c0"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.004000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.004000000 UTC",
+          "frame.time_epoch": "1.004000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.004000000",
+          "frame.number": "5",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234362113",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "129045",
+          "nmea-2000.pgn_name": "User Datum",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "4",
+          "nmea-2000.frag_data": "3f:00:00:00:00:e5:20"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.005000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.005000000 UTC",
+          "frame.time_epoch": "1.005000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.005000000",
+          "frame.number": "6",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234362113",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "129045",
+          "nmea-2000.pgn_name": "User Datum",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "5",
+          "nmea-2000.frag_data": "00:00:00:00:00:00:00:00:00:00:00:00:00:00:a0:3f:00:00:20:c0:00:00:00:3f:00:00:c0:3f:00:00:00:00:e5:20:95:43:54:45:53:54",
+          "nmea-2000-129045": {
+            "nmea-2000-129045.deltaX": "0",
+            "nmea-2000-129045.deltaY": "0",
+            "nmea-2000-129045.deltaZ": "0",
+            "nmea-2000-129045.rotationInX": "1.25",
+            "nmea-2000-129045.rotationInY": "-2.5",
+            "nmea-2000-129045.rotationInZ": "0.5",
+            "nmea-2000-129045.scale": "1.5",
+            "nmea-2000-129045.ellipsoidSemiMajorAxis": "0",
+            "nmea-2000-129045.ellipsoidFlatteningInverse": "298.257",
+            "nmea-2000-129045.datumName": "TEST"
+          }
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.006000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.006000000 UTC",
+          "frame.time_epoch": "1.006000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.006000000",
+          "frame.number": "7",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233832193",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126720",
+          "nmea-2000.pgn_name": "0x1EF00: Manufacturer Proprietary fast-packet addressed",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "1",
+          "nmea-2000.counter": "0",
+          "nmea-2000.len": "13",
+          "nmea-2000.frag_data": "e5:80:10:17:04:04"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.007000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.007000000 UTC",
+          "frame.time_epoch": "1.007000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.007000000",
+          "frame.number": "8",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233832193",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126720",
+          "nmea-2000.pgn_name": "0x1EF00: Manufacturer Proprietary fast-packet addressed",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "1",
+          "nmea-2000.counter": "1",
+          "nmea-2000.frag_data": "e5:80:10:17:04:04:00:0b:ff:00:00:a0:3f",
+          "nmea-2000-126720-garminautopilotheadingtosteer": {
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.manufacturerCode": "229",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.reserved": "0",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.industryCode": "4",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.subProtocolId": "5904",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.wrapperByte1": "4",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.wrapperByte2": "4",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.fieldGroup": "0",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.field": "11",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.reserved9": "255",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.headingToSteer": "1.25"
+          }
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.008000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.008000000 UTC",
+          "frame.time_epoch": "1.008000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.008000000",
+          "frame.number": "9",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233832193",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126720",
+          "nmea-2000.pgn_name": "0x1EF00: Manufacturer Proprietary fast-packet addressed",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "2",
+          "nmea-2000.counter": "0",
+          "nmea-2000.len": "13",
+          "nmea-2000.frag_data": "e5:80:10:17:04:04"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.009000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.009000000 UTC",
+          "frame.time_epoch": "1.009000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.009000000",
+          "frame.number": "10",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233832193",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126720",
+          "nmea-2000.pgn_name": "0x1EF00: Manufacturer Proprietary fast-packet addressed",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "2",
+          "nmea-2000.counter": "1",
+          "nmea-2000.frag_data": "e5:80:10:17:04:04:00:0b:ff:00:00:20:c0",
+          "nmea-2000-126720-garminautopilotheadingtosteer": {
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.manufacturerCode": "229",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.reserved": "0",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.industryCode": "4",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.subProtocolId": "5904",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.wrapperByte1": "4",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.wrapperByte2": "4",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.fieldGroup": "0",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.field": "11",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.reserved9": "255",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.headingToSteer": "-2.5"
+          }
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.010000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.010000000 UTC",
+          "frame.time_epoch": "1.010000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.010000000",
+          "frame.number": "11",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233832193",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126720",
+          "nmea-2000.pgn_name": "0x1EF00: Manufacturer Proprietary fast-packet addressed",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "3",
+          "nmea-2000.counter": "0",
+          "nmea-2000.len": "13",
+          "nmea-2000.frag_data": "e5:80:10:17:04:04"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.011000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.011000000 UTC",
+          "frame.time_epoch": "1.011000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.011000000",
+          "frame.number": "12",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233832193",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126720",
+          "nmea-2000.pgn_name": "0x1EF00: Manufacturer Proprietary fast-packet addressed",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "3",
+          "nmea-2000.counter": "1",
+          "nmea-2000.frag_data": "e5:80:10:17:04:04:00:0b:ff:00:00:7a:44",
+          "nmea-2000-126720-garminautopilotheadingtosteer": {
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.manufacturerCode": "229",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.reserved": "0",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.industryCode": "4",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.subProtocolId": "5904",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.wrapperByte1": "4",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.wrapperByte2": "4",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.fieldGroup": "0",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.field": "11",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.reserved9": "255",
+            "nmea-2000-126720-garminAutopilotHeadingToSteer.headingToSteer": "1000"
+          }
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.012000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.012000000 UTC",
+          "frame.time_epoch": "1.012000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.012000000",
+          "frame.number": "13",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233701121",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126208",
+          "nmea-2000.pgn_name": "NMEA - Request group function [nmeaRequestGroupFunction]",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "6",
+          "nmea-2000.counter": "0",
+          "nmea-2000.len": "16",
+          "nmea-2000.frag_data": "00:15:f8:01:ff:ff"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.013000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.013000000 UTC",
+          "frame.time_epoch": "1.013000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.013000000",
+          "frame.number": "14",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233701121",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126208",
+          "nmea-2000.pgn_name": "NMEA - Request group function [nmeaRequestGroupFunction]",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "6",
+          "nmea-2000.counter": "1",
+          "nmea-2000.frag_data": "ff:ff:ff:ff:01:04:00"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.014000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.014000000 UTC",
+          "frame.time_epoch": "1.014000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.014000000",
+          "frame.number": "15",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233701121",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126208",
+          "nmea-2000.pgn_name": "NMEA - Request group function [nmeaRequestGroupFunction]",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "6",
+          "nmea-2000.counter": "2",
+          "nmea-2000.frag_data": "00:15:f8:01:ff:ff:ff:ff:ff:ff:01:04:00:00:a0:3f",
+          "nmea-2000-126208-nmearequestgroupfunction": {
+            "nmea-2000-126208-nmeaRequestGroupFunction.functionCode": "0",
+            "nmea-2000-126208-nmeaRequestGroupFunction.pgn": "129045",
+            "nmea-2000-126208-nmeaRequestGroupFunction.transmissionInterval": "4294967.295",
+            "nmea-2000-126208-nmeaRequestGroupFunction.transmissionIntervalOffset": "655.35",
+            "nmea-2000-126208-nmeaRequestGroupFunction.numberOfParameters": "1",
+            "nmea-2000-126208-nmeaRequestGroupFunction.parameter": "4",
+            "nmea-2000-126208-nmeaRequestGroupFunction.value": "00:00:a0:3f"
+          }
+        }
+      }
+    }
+  }
+]

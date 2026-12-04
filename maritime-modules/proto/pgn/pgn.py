@@ -70,6 +70,21 @@ def get_address_annotation(raw_value, tree_item):
         f'    elseif {raw_value} == 255 then {tree_item}:append_text(" (Global address: broadcast / all devices)") end'
     )
 
+def get_float_semantics_annotation(field, raw_value, tree_item):
+    description = field.get("Description", "")
+    match = re.search(
+        r"values at or above\s+([+-]?[0-9]+(?:\.[0-9]+)?)\s+\S+\s+signal\s+(.+?)[.]?$",
+        description,
+        re.IGNORECASE,
+    )
+    if not match:
+        return ""
+    threshold = float(match.group(1))
+    meaning = match.group(2).strip()
+    meaning = meaning[0].upper() + meaning[1:] if meaning else meaning
+    meaning = meaning.replace("\\", "\\\\").replace('"', '\\"')
+    return f'if {raw_value} >= {threshold:g} then {tree_item}:append_text(" ({meaning})") end'
+
 def lua_identifier(value):
     value = re.sub(r'[^0-9A-Za-z_]', '_', str(value))
     if not value:
@@ -584,7 +599,14 @@ def parse_field(field, pgn_full):
         proto = f"""local {field["Id"]} = ProtoField.float("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
 
         byte_offset = 0 if field.get("_CursorRelative") else int(field["BitOffset"]) // 8
-        tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {byte_offset}, {int(field["BitLength"]) // 8}))"""
+        float_range = f"float_range_{field['Id']}"
+        float_value = f"float_value_{field['Id']}"
+        float_tree = f"float_tree_{field['Id']}"
+        semantics_annotation = get_float_semantics_annotation(field, float_value, float_tree)
+        tree = f"""local {float_range} = buffer(str_offset + {byte_offset}, {int(field["BitLength"]) // 8})
+    local {float_value} = {float_range}:le_float()
+    local {float_tree} = subtree:add({field["Id"]}, {float_range}, {float_value})
+    {semantics_annotation}"""
 
         return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, False
 

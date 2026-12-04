@@ -19,7 +19,9 @@ Already implemented on the current branch:
 - `ADDRESS` values as numeric fields, with display annotations for claimable
   addresses `0..253`, null address `254`, and global address `255`.
 - `FLOAT` is recognized for static fields and dynamic values; the generator
-  does not report it as an unsupported type.
+  does not report it as an unsupported type. Static values use little-endian
+  IEEE-754 decoding, and Canboat's documented Garmin no-order threshold is
+  displayed as an annotation while preserving the numeric value.
 - Unscaled 64-bit integer fields use Wireshark's exact `UInt64`/`Int64`
   representation. Scaled 64-bit integers use the 64-bit TvbRange readers.
 
@@ -79,11 +81,12 @@ below; in particular, verify little-endian static `FLOAT` decoding and the
   signed/unsigned numbers, scaled values, enums, bit lookups, strings, binary,
   `FLOAT`, `ADDRESS`, `DYNAMIC_FIELD_*`, selector fields, and exact 64-bit
   integer handling. The current type-by-type inventory and focused TShark
-  results are recorded in [INFO.md](./tests/nmea2000/INFO.md); the FLOAT and
-  ADDRESS boundary checks remain separate items below.
-- [ ] Verify `FLOAT` end to end using known byte vectors for 32-bit little-
-  endian values, including sign, fractional values, and any sentinel or
-  resolution semantics Canboat documents.
+  results are recorded in [INFO.md](./tests/nmea2000/INFO.md); FLOAT is
+  validated below, and the ADDRESS boundary check remains open.
+- [x] Verify `FLOAT` end to end using known byte vectors for 32-bit little-
+  endian values, including sign, fractional values, and the Garmin no-order
+  threshold documented by Canboat. Static and PGN 126208 dynamic results are
+  recorded in [INFO.md](./tests/nmea2000/INFO.md).
 - [ ] Verify `ADDRESS` on representative PGNs and raw values `0`, `253`, `254`,
   and `255`; ensure the annotation does not alter the numeric field value.
 

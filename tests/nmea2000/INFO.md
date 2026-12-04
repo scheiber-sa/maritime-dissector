@@ -166,10 +166,9 @@ PGN definitions, 24 distinct field types, and no fields without a `FieldType`.
 Generation completed without unsupported-type diagnostics. The only generator
 diagnostic was the known overlapping `Match` selector warning for PGN 129808.
 
-The following vectors exercise the type paths found in the snapshot. `FLOAT`
-and `ADDRESS` were pending their dedicated boundary/runtime checks when this
-audit was committed; the remaining rows were checked with TShark 4.2.2 and the
-repository plugin.
+The following vectors exercise the type paths found in the snapshot.
+`ADDRESS` remains pending its dedicated boundary check; all other listed rows
+were checked with TShark 4.2.2 and the repository plugin.
 
 | Canboat field type | v10.0.0 fields | Runtime vector |
 | --- | ---: | --- |
@@ -181,7 +180,7 @@ repository plugin.
 | `DURATION`, `PGN` | 71, 19 | [Generated request](./nmea2000-126208-generated-request.pcap), PGN 126208. |
 | `DYNAMIC_FIELD_KEY`, `DYNAMIC_FIELD_LENGTH`, `DYNAMIC_FIELD_VALUE` | 8, 9, 11 | [Type audit](./nmea2000-v10-type-audit.pcap), B&G key/value PGN 130824; [dynamic lookup](./nmea2000-dynamic-lookups-v10.pcap), PGN 130845. |
 | `FIELD_INDEX`, `VARIABLE` | 10, 9 | [Generated PGN 126208 vectors](./nmea2000-126208-generated-read-write.pcap) cover request, command, read, and write records. |
-| `FLOAT` | 16 | Dedicated float-vector check pending. |
+| `FLOAT` | 16 | [FLOAT vectors](./nmea2000-v10-float.pcap), PGNs 129045, 126720, and 126208. |
 | `INDIRECT_LOOKUP`, `ISO_NAME` | 5, 16 | [Type audit](./nmea2000-v10-type-audit.pcap), PGN 60928; the device function resolves to EPIRB and the packed NAME is shown as `0xc2288211e7e0007b`. |
 | `LOOKUP` | 1,698 | [Type audit](./nmea2000-v10-type-audit.pcap), [dynamic lookup](./nmea2000-dynamic-lookups-v10.pcap), and [PGN 126208 request](./nmea2000-126208-generated-request.pcap). |
 | `MMSI` | 45 | [Type audit](./nmea2000-v10-type-audit.pcap), PGN 129038, value `123456789`. |
@@ -211,6 +210,33 @@ value `9007199254740993` is preserved exactly, beyond Lua's exact integer
 range.
 
 The focused TShark checks covered all checked-in `nmea2000-*.pcap` captures at
-this point (14 captures); none produced a Lua error. The full repository test
+this point (15 captures); none produced a Lua error. The full repository test
 suite was not run because `pytest` and the `lua` executable are unavailable in
 this environment.
+
+## FLOAT values (Canboat v10.0.0)
+
+The v10.0.0 snapshot contains 16 `FLOAT` fields. They are 32-bit, signed,
+little-endian IEEE-754 values with resolution 1. Canboat does not set
+`UnknownValue`, `OutOfRangeValue`, or `ReservedValue` on these fields. The
+`headingToSteer` field in Garmin PGN 126720 documents one semantic sentinel:
+values at or above `1000 rad` mean there is no active order.
+
+[`nmea2000-v10-float.pcap`](./nmea2000-v10-float.pcap) is reproducible with
+[`gen-v10-float-pcap.py`](./gen-v10-float-pcap.py). TShark 4.2.2 with the
+repository plugin showed:
+
+- PGN 129045 static FLOATs: rotations `1.25`, `-2.5`, and `0.5` rad; scale
+  `1.5`; ellipsoid flattening inverse `298.257`.
+- Garmin PGN 126720 static `headingToSteer`: `1.25`, `-2.5`, and `1000`. The
+  last value remains numeric and displays the annotation `(No active order)`.
+- PGN 126208 request: its `VARIABLE` value for PGN 129045 field index 4 was
+  decoded as `Rotation in X = 1.25` using the target field's FLOAT metadata.
+
+The first runtime run exposed that adding a FLOAT field with only its TvbRange
+used the wrong byte order: the value `1.25` appeared as approximately
+`5.75e-41`. Static FLOAT generation now calls `le_float()` and supplies the
+decoded number to Wireshark. The semantic annotation is derived from
+Canboat's `Description`, and does not replace or clamp the numeric value. The
+dynamic `VARIABLE` decoder already used `le_float()`; its target-field path is
+now covered by the same PCAP. No Lua errors occurred.
