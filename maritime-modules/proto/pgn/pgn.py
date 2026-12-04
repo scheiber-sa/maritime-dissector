@@ -536,15 +536,27 @@ def parse_field(field, pgn_full):
 
         if "Resolution" in field:
             scale = field["Resolution"]
-            proto = f"""local {field["Id"]} = ProtoField.double("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
 
             if "Signed" not in field: # NOTE default unsigned for DATE/TIME/DURATION/PGN/ISO_NAME/MMSI
                 field["Signed"] = False
 
+            # Keep unscaled 64-bit integers in Wireshark's exact integer
+            # representation; Lua numbers cannot represent every UInt64 value.
+            if bit_length == 64 and scale == 1 and not field.get("_CursorRelative"):
+                proto_type = "ProtoField.int64" if field["Signed"] else "ProtoField.uint64"
+                proto = f'''local {field["Id"]} = {proto_type}("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")'''
+                byte_offset = bit_offset // 8
+                reader = "le_int64" if field["Signed"] else "le_uint64"
+                tree = f'''local raw_{field["Id"]} = buffer(str_offset + {byte_offset}, 8)
+    subtree:add({field["Id"]}, raw_{field["Id"]}, raw_{field["Id"]}:{reader}())'''
+                return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, False
+
+            proto = f"""local {field["Id"]} = ProtoField.double("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+
             if field["Signed"]:
-                value_reader = f'le_int{"64():tonumber" if field["BitLength"] == "64" else ""}'
+                value_reader = f'le_int{"64():tonumber" if bit_length == 64 else ""}'
             else:
-                value_reader = f'le_uint{"64():tonumber" if field["BitLength"] == "64" else ""}'
+                value_reader = f'le_uint{"64():tonumber" if bit_length == 64 else ""}'
 
             byte_offset = int(field["BitOffset"]) // 8
             byte_length = int(field["BitLength"]) // 8

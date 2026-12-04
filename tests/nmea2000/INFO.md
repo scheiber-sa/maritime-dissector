@@ -157,3 +157,60 @@ truncated field, and reported no Lua errors.
 
 All three paths were checked with TShark 4.2.2 and the repository plugin; no
 Lua errors were reported.
+
+## Canboat v10.0.0 field-type audit
+
+The audit used the `10.0.0` Canboat JSON snapshot at
+`/tmp/vscode-agent-codex-sandbox-yQ6Z3L/canboat-v10.0.0.json`. It contains 647
+PGN definitions, 24 distinct field types, and no fields without a `FieldType`.
+Generation completed without unsupported-type diagnostics. The only generator
+diagnostic was the known overlapping `Match` selector warning for PGN 129808.
+
+The following vectors exercise the type paths found in the snapshot. `FLOAT`
+and `ADDRESS` were pending their dedicated boundary/runtime checks when this
+audit was committed; the remaining rows were checked with TShark 4.2.2 and the
+repository plugin.
+
+| Canboat field type | v10.0.0 fields | Runtime vector |
+| --- | ---: | --- |
+| `ADDRESS` | 20 | Dedicated address-boundary check pending. |
+| `BINARY` | 155 | [Variable binary](./nmea2000-variable-binary-v10.pcap) and [wide bit lookup](./nmea2000-wide-bitlookup-v10.pcap). |
+| `BITLOOKUP` | 47 | [Wide bit lookup](./nmea2000-wide-bitlookup-v10.pcap) and [PGN 126208 wide lookup](./nmea2000-126208-wide-bitlookup-v10.pcap). |
+| `DATE`, `TIME` | 21, 25 | [Type audit](./nmea2000-v10-type-audit.pcap), PGN 126992. |
+| `DECIMAL` | 6 | [Variable layout](./nmea2000-129808-generated-variable-layout.pcap), PGN 129808. |
+| `DURATION`, `PGN` | 71, 19 | [Generated request](./nmea2000-126208-generated-request.pcap), PGN 126208. |
+| `DYNAMIC_FIELD_KEY`, `DYNAMIC_FIELD_LENGTH`, `DYNAMIC_FIELD_VALUE` | 8, 9, 11 | [Type audit](./nmea2000-v10-type-audit.pcap), B&G key/value PGN 130824; [dynamic lookup](./nmea2000-dynamic-lookups-v10.pcap), PGN 130845. |
+| `FIELD_INDEX`, `VARIABLE` | 10, 9 | [Generated PGN 126208 vectors](./nmea2000-126208-generated-read-write.pcap) cover request, command, read, and write records. |
+| `FLOAT` | 16 | Dedicated float-vector check pending. |
+| `INDIRECT_LOOKUP`, `ISO_NAME` | 5, 16 | [Type audit](./nmea2000-v10-type-audit.pcap), PGN 60928; the device function resolves to EPIRB and the packed NAME is shown as `0xc2288211e7e0007b`. |
+| `LOOKUP` | 1,698 | [Type audit](./nmea2000-v10-type-audit.pcap), [dynamic lookup](./nmea2000-dynamic-lookups-v10.pcap), and [PGN 126208 request](./nmea2000-126208-generated-request.pcap). |
+| `MMSI` | 45 | [Type audit](./nmea2000-v10-type-audit.pcap), PGN 129038, value `123456789`. |
+| `NUMBER` | 2,099 | [Type audit](./nmea2000-v10-type-audit.pcap), including signed/scaled values in PGNs 129029/129038 and a 64-bit value in PGN 130833. |
+| `RESERVED`, `SPARE` | 789, 82 | [Type audit](./nmea2000-v10-type-audit.pcap), PGNs 60928 and 129038; [variable binary](./nmea2000-variable-binary-v10.pcap) checks wide reserved data. |
+| `STRING_FIX` | 44 | [Type audit](./nmea2000-v10-type-audit.pcap), B&G PGN 130833. |
+| `STRING_LAU`, `STRING_LZ` | 69, 25 | [Variable strings](./nmea2000-variable-strings-v10.pcap). |
+
+The type-audit PCAP is reproducible with
+[`gen-v10-type-audit-pcap.py`](./gen-v10-type-audit-pcap.py). It contains
+synthetic Canboat v10.0.0 vectors for the ISO NAME and indirect lookup in PGN
+60928, DATE/TIME in PGN 126992, MMSI and signed/scaled fields in PGNs 129038
+and 129029, exact 64-bit counters in PGN 130833, its B&G fixed-string variant,
+and a signed dynamic value whose declared length is two bytes in PGN 130824.
+TShark displayed the expected values (`Date = 20000`, `Time = 452.9678`,
+`Latitude = 1.23456789`, `Longitude = -2.3456789`, `Altitude = -12.345678`,
+`Memory Capacity = 9007199254740993`, `Rudder Angle = -0.1234 rad`) without
+Lua errors.
+
+The 64-bit vector exposed a generator bug: Canboat JSON stores `BitLength` as a
+number, but the generated reader compared it to the string `"64"`. It therefore
+called `le_uint()` on an eight-byte range and TShark reported a Lua error. The
+generator now compares the numeric length, uses `le_uint64()`/`le_int64()` for
+scaled values, and emits exact `ProtoField.uint64`/`ProtoField.int64` fields
+when a 64-bit integer has unit resolution. The vector confirms the unsigned
+value `9007199254740993` is preserved exactly, beyond Lua's exact integer
+range.
+
+The focused TShark checks covered all checked-in `nmea2000-*.pcap` captures at
+this point (14 captures); none produced a Lua error. The full repository test
+suite was not run because `pytest` and the `lua` executable are unavailable in
+this environment.
