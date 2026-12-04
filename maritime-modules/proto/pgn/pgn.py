@@ -253,12 +253,12 @@ def get_dynamic_field_type_entries(lookup_name):
 
     entries = []
     for entry in lookup.get("EnumFieldTypeValues", []):
-        value = entry.get("value", entry.get("Value"))
+        key_value = entry.get("value", entry.get("Value"))
         name = entry.get("name", entry.get("Name"))
-        if value is None or name is None:
+        if key_value is None or name is None:
             continue
         try:
-            value = int(value)
+            key_value = int(key_value)
         except (TypeError, ValueError):
             continue
 
@@ -273,12 +273,12 @@ def get_dynamic_field_type_entries(lookup_name):
         lookup_name = entry.get("LookupEnumeration")
         if lookup_name and lookup_name in LOOKUP_ENUMS:
             for value_entry in LOOKUP_ENUMS[lookup_name].get("EnumValues", []):
-                value = value_entry.get("Value")
+                lookup_value = value_entry.get("Value")
                 label = value_entry.get("Name")
-                if value is None or label is None:
+                if lookup_value is None or label is None:
                     continue
                 try:
-                    lookup_values[int(value)] = label
+                    lookup_values[int(lookup_value)] = label
                 except (TypeError, ValueError):
                     continue
 
@@ -296,7 +296,7 @@ def get_dynamic_field_type_entries(lookup_name):
                     continue
 
         entries.append({
-            "value": value,
+            "value": key_value,
             "name": name,
             "field_type": field_type,
             "bits": bits,
@@ -452,11 +452,22 @@ def parse_field(field, pgn_full):
                 f"    local raw_{field['Id']} = nil",
                 f"    if spec_{field['Id']}.field_type == \"FLOAT\" and bits_{field['Id']} == 32 and byte_len_{field['Id']} >= 4 then",
                 f"        raw_{field['Id']} = payload_{field['Id']}(0, 4):le_float()",
-                f"    elseif bits_{field['Id']} and bits_{field['Id']} <= 32 and byte_len_{field['Id']} * 8 >= bits_{field['Id']} then",
+                f"    elseif bits_{field['Id']} and bits_{field['Id']} <= 53 and byte_len_{field['Id']} * 8 >= bits_{field['Id']} then",
                 f"        raw_{field['Id']} = read_bits_le(payload_{field['Id']}, 0, bits_{field['Id']})",
                 f"        if spec_{field['Id']}.signed and raw_{field['Id']} >= 2^(bits_{field['Id']} - 1) then raw_{field['Id']} = raw_{field['Id']} - 2^bits_{field['Id']} end",
                 f"        raw_{field['Id']} = raw_{field['Id']} * (spec_{field['Id']}.resolution or 1)",
                 f"    end",
+                f"    local value_text_{field['Id']} = nil",
+                f"    if raw_{field['Id']} ~= nil then",
+                f"        value_text_{field['Id']} = string.format(\"%.10g\", raw_{field['Id']})",
+                f"    elseif spec_{field['Id']}.bit_lookup then",
+                f"        local hex_bytes_{field['Id']} = {{}}",
+                f"        for byte_{field['Id']} = 0, byte_len_{field['Id']} - 1 do",
+                f"            hex_bytes_{field['Id']}[#hex_bytes_{field['Id']} + 1] = string.format(\"%02x\", payload_{field['Id']}(byte_{field['Id']}, 1):uint())",
+                f"        end",
+                f"        value_text_{field['Id']} = \"0x\" .. table.concat(hex_bytes_{field['Id']})",
+                f"    end",
+                f"    if value_text_{field['Id']} then detail_{field['Id']} = detail_{field['Id']} .. \" = \" .. value_text_{field['Id']} end",
                 f"    if spec_{field['Id']}.bit_lookup then",
                 f"        local active_bits_{field['Id']} = {{}}",
                 f"        for bit_{field['Id']} = 0, (bits_{field['Id']} or byte_len_{field['Id']} * 8) - 1 do",
@@ -467,12 +478,11 @@ def parse_field(field, pgn_full):
                 f"                if bit_value_{field['Id']} == 1 then table.insert(active_bits_{field['Id']}, label_{field['Id']}) end",
                 f"            end",
                 f"        end",
-                f"        if #active_bits_{field['Id']} > 0 then detail_{field['Id']} = detail_{field['Id']} .. \": \" .. table.concat(active_bits_{field['Id']}, \", \") end",
+                f"        if #active_bits_{field['Id']} > 0 then detail_{field['Id']} = detail_{field['Id']} .. \" (\" .. table.concat(active_bits_{field['Id']}, \", \") .. \")\" end",
                 f"    elseif raw_{field['Id']} ~= nil and spec_{field['Id']}.lookup and spec_{field['Id']}.lookup[raw_{field['Id']}] then",
-                f"        detail_{field['Id']} = detail_{field['Id']} .. \": \" .. spec_{field['Id']}.lookup[raw_{field['Id']}]",
-                f"    elseif raw_{field['Id']} ~= nil then",
-                f"        detail_{field['Id']} = detail_{field['Id']} .. \": \" .. string.format(\"%.10g\", raw_{field['Id']})",
-                f"        if spec_{field['Id']}.unit then detail_{field['Id']} = detail_{field['Id']} .. \" \" .. spec_{field['Id']}.unit end",
+                f"        detail_{field['Id']} = detail_{field['Id']} .. \" (\" .. spec_{field['Id']}.lookup[raw_{field['Id']}] .. \")\"",
+                f"    elseif raw_{field['Id']} ~= nil and spec_{field['Id']}.unit then",
+                f"        detail_{field['Id']} = detail_{field['Id']} .. \" \" .. spec_{field['Id']}.unit",
                 f"    end",
                 f"    {field['Id']}_tree:append_text(\" (\" .. detail_{field['Id']} .. \")\")",
                 f"end",
@@ -1606,6 +1616,12 @@ def generate_pgn126208_file(pgn, module_suffix=None):
         "    return math.floor(raw % 2^bit_length)",
         "end",
         "",
+        "local function raw_hex(range)",
+        "    local bytes = {}",
+        "    for index = 0, range:len() - 1 do bytes[#bytes + 1] = string.format(\"%02x\", range(index, 1):uint()) end",
+        "    return table.concat(bytes)",
+        "end",
+        "",
         "local function decode_target_value(field, range)",
         "    if not field then return nil end",
         "    if field.type == \"FLOAT\" and range:len() >= 4 then return range(0, 4):le_float() end",
@@ -1624,6 +1640,19 @@ def generate_pgn126208_file(pgn, module_suffix=None):
         "",
         "local function describe_target_value(field, range)",
         "    if not field then return \"raw value (target field unresolved)\" end",
+        "    if field.bit_lookup_key and field.bits and field.bits > 53 then",
+        "        local text = field.name .. \" = 0x\" .. raw_hex(range)",
+        "        local bit_lookup = target_metadata.bit_lookups[field.bit_lookup_key]",
+        "        local active = {}",
+        "        if bit_lookup then",
+        "            for bit, label in pairs(bit_lookup) do",
+        "                local byte_index = math.floor(bit / 8)",
+        "                if byte_index < range:len() and math.floor(range(byte_index, 1):uint() / 2^(bit % 8)) % 2 == 1 then table.insert(active, label) end",
+        "            end",
+        "        end",
+        "        if #active > 0 then text = text .. \" (\" .. table.concat(active, \", \") .. \")\" end",
+        "        return text",
+        "    end",
         "    local value = decode_target_value(field, range)",
         "    if value == nil then return field.name .. \" (\" .. field.type .. \")\" end",
         "    local text = field.name .. \" = \" .. tostring(value)",

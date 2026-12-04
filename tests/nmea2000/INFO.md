@@ -140,3 +140,20 @@ checks the 40-bit Furuno `galileoDisable` field and the 64-bit Fusion
 enumerated boolean bits; the Fusion field is also tested with only 32 of its
 64 bits present. TShark 4.2.2 displayed the expected active bits, marked the
 truncated field, and reported no Lua errors.
+
+## Lookup values and labels (Canboat v10.0.0)
+
+- [nmea2000-dynamic-lookups-v10.pcap](./nmea2000-dynamic-lookups-v10.pcap)
+  checks PGN 130845 dynamic lookup key 4863 and value 11, displayed as
+  `Backlight level = 11 (20%)`, plus the 64-bit `Alert bits` value rendered
+  exactly as hex with its active enum labels.
+- [nmea2000-126208-wide-bitlookup-v10.pcap](./nmea2000-126208-wide-bitlookup-v10.pcap)
+  checks a PGN 126208 request that selects the Fusion System Capabilities
+  definition, then displays the 64-bit value alongside its active labels.
+- The existing
+  [nmea2000-126208-generated-request.pcap](./nmea2000-126208-generated-request.pcap)
+  displays the static function code as `0 (Request)` and the dynamic target
+  value as `1 (Water)`.
+
+All three paths were checked with TShark 4.2.2 and the repository plugin; no
+Lua errors were reported.

@@ -68,8 +68,11 @@ below; in particular, verify little-endian static `FLOAT` decoding and the
   Values wider than the field's declared width are ignored. A TShark vector
   covers the 40-bit and 64-bit Canboat v10.0.0 definitions, including a
   truncated 64-bit field; see [INFO.md](./tests/nmea2000/INFO.md).
-- [ ] For every field with a lookup, display the numeric value alongside its
-  enum string representation, including lookup-backed dynamic fields.
+- [x] For every field with a lookup, display the value alongside its enum
+  string representation, including lookup-backed dynamic fields. Numeric
+  dynamic lookup values now show both the number and label; wide bit masks use
+  exact hexadecimal bytes with their active labels. See the lookup vectors in
+  [INFO.md](./tests/nmea2000/INFO.md).
 - [ ] Validate every supported type against v10.0.0 definitions, including
   signed/unsigned numbers, scaled values, enums, bit lookups, strings, binary,
   `FLOAT`, `ADDRESS`, `DYNAMIC_FIELD_*`, and selector fields.
