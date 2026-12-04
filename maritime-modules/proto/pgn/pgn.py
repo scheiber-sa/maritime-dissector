@@ -483,7 +483,7 @@ def parse_field(field, pgn_full):
         bit_length = int(field["BitLength"])
 
         # bit-sized (non byte-aligned) integers: use helper to extract arbitrary little-endian bit ranges
-        if bit_offset % 8 != 0 or bit_length % 8 != 0:
+        if field.get("_CursorRelative") or bit_offset % 8 != 0 or bit_length % 8 != 0:
             scale = field.get("Resolution", 1)
             signed = field.get("Signed", False)
 
@@ -537,14 +537,15 @@ def parse_field(field, pgn_full):
 
     ######### Float
     elif field["FieldType"] == "FLOAT": # float32 resolution 1, signed 1
-        assert int(field["BitStart"]) % 8 == 0
+        assert int(field.get("BitStart", 0)) % 8 == 0
         assert int(field["BitOffset"]) % 8 == 0
         assert int(field["BitLength"]) == 32
         assert field["Signed"] == True
 
         proto = f"""local {field["Id"]} = ProtoField.float("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
 
-        tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {int(field["BitOffset"]) // 8}, {int(field["BitLength"]) // 8}))"""
+        byte_offset = 0 if field.get("_CursorRelative") else int(field["BitOffset"]) // 8
+        tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {byte_offset}, {int(field["BitLength"]) // 8}))"""
 
         return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, False
 
@@ -778,7 +779,7 @@ def parse_field(field, pgn_full):
 
             length_bit_offset = int(length_field["BitOffset"])
             length_bit_length = int(length_field["BitLength"])
-            byte_offset = bit_offset // 8
+            byte_offset = 0 if field.get("_CursorRelative") else bit_offset // 8
 
             proto = f"""local {field["Id"]} = ProtoField.bytes("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
 
@@ -818,7 +819,7 @@ def parse_field(field, pgn_full):
             return [], [], [], False
 
         byte_len = (bit_length + 7) // 8
-        byte_offset = bit_offset // 8
+        byte_offset = 0 if field.get("_CursorRelative") else bit_offset // 8
         proto = f"""local {field["Id"]} = ProtoField.bytes("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
         tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {byte_offset}, {byte_len}))"""
 
@@ -836,7 +837,8 @@ def parse_field(field, pgn_full):
 
         proto = f"""local {field["Id"]} = ProtoField.string("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
 
-        tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {int(field["BitOffset"]) // 8}, {int(field["BitLength"]) // 8}))"""
+        byte_offset = 0 if field.get("_CursorRelative") else int(field["BitOffset"]) // 8
+        tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {byte_offset}, {int(field["BitLength"]) // 8}))"""
 
         return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, False
 
@@ -853,7 +855,7 @@ def parse_field(field, pgn_full):
             print(f"{print_format} BitLength not divisible by 8")
             return [], [], [], False
 
-        byte_offset = bit_offset // 8
+        byte_offset = 0 if field.get("_CursorRelative") else bit_offset // 8
         byte_len = bit_length // 8
 
         proto = f"""local {field["Id"]} = ProtoField.string("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
@@ -884,7 +886,7 @@ def parse_field(field, pgn_full):
         assert int(field["BitOffset"]) % 8 == 0
 
         proto = f"""local {field["Id"]} = ProtoField.string("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
-        byte_offset = int(field["BitOffset"]) // 8
+        byte_offset = 0 if field.get("_CursorRelative") else int(field["BitOffset"]) // 8
 
         if field["FieldType"] == "STRING_LAU":
              tree = f"""local start_length = str_offset + {byte_offset}
@@ -928,7 +930,7 @@ def parse_field(field, pgn_full):
             print(f"{print_format} spare/reserved too long")
             return [], [], [], False
 
-        if bit_length <= 8 and bit_offset % 8 == 0 and (bit_offset - bit_start) % 8 == 0:
+        if not field.get("_CursorRelative") and bit_length <= 8 and bit_offset % 8 == 0 and (bit_offset - bit_start) % 8 == 0:
             proto = f"""local {field["Id"]} = ProtoField.uint8("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
             tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {bit_offset // 8}, 1))"""
             return [proto], [tree], [field["Id"]], False
@@ -1013,6 +1015,8 @@ def generate_pgn_file(pgn, module_suffix=None):
     need_bit_helper = False
     used_field_ids = set()
 
+    variable_tail = False
+    cursor_relative_fields = set()
     for field in pgn["Fields"]:
         base_id = lua_identifier(field["Id"])
         field_id = base_id
@@ -1023,11 +1027,61 @@ def generate_pgn_file(pgn, module_suffix=None):
         field["Id"] = field_id
         used_field_ids.add(field_id)
 
+        # Canboat omits offsets for fields whose positions follow a variable
+        # length field. Treat that tail as a sequential cursor layout. The
+        # static prefix continues to use the ordinary BitOffset path.
+        if variable_tail and "BitOffset" not in field:
+            field["BitOffset"] = 0
+            field["_CursorRelative"] = True
+            cursor_relative_fields.add(field_id)
+        elif variable_tail and "BitOffset" in field:
+            definition_name = pgn.get("Id", f"PGN_{pgn_id}")
+            field_type = field.get("FieldType", "UNKNOWN")
+            print(
+                f"{pgn_id:<6} {definition_name:<59} {field_id:<31} "
+                f"{field_type:<20} Explicit BitOffset after variable-length field; cursor shift cannot be inferred"
+            )
+
         proto, tree, name, helper = parse_field(field, pgn)
+        if field_id in cursor_relative_fields:
+            tree = [
+                node.replace("read_bits_le(buffer, 0,", "read_bits_le(buffer, cursor_bit,")
+                    .replace("buffer(str_offset + 0,", "buffer(math.floor(cursor_bit / 8),")
+                for node in tree
+            ]
+            tree_nodes.append("str_offset = math.floor(cursor_bit / 8)")
+            if field.get("BitLength") is not None:
+                tree_nodes.append(
+                    f"if cursor_bit + {int(field['BitLength'])} > buffer:len() * 8 then return true, pgn_dissector.description end"
+                )
         proto_fields += proto
         tree_nodes += tree
         fieldnames += name
         need_bit_helper = need_bit_helper or helper
+
+        if field_id in cursor_relative_fields:
+            field_type = field.get("FieldType")
+            if field_type in ("STRING_LAU", "STRING_LZ") or field.get("BitLengthVariable"):
+                tree_nodes.append("cursor_bit = str_offset * 8")
+            elif field.get("BitLength") is not None:
+                tree_nodes.extend([
+                    f"cursor_bit = cursor_bit + {int(field['BitLength'])}",
+                    "str_offset = math.floor(cursor_bit / 8)",
+                ])
+
+        is_variable_length = (
+            field.get("FieldType") in ("STRING_LAU", "STRING_LZ", "DYNAMIC_FIELD_VALUE")
+            or field.get("BitLengthVariable")
+        )
+        if is_variable_length:
+            if field.get("FieldType") == "DYNAMIC_FIELD_VALUE":
+                tree_nodes.extend([
+                    f"str_offset = start_{field_id} + byte_len_{field_id}",
+                    "cursor_bit = str_offset * 8",
+                ])
+            else:
+                tree_nodes.append("cursor_bit = str_offset * 8")
+            variable_tail = True
 
     if pgn_id == 60928:
         proto_prefix = pgn.get("_ProtoPrefix", f"nmea-2000-{pgn_id}")
@@ -1091,7 +1145,8 @@ end
 function pgn_dissector.dissector(buffer, pinfo, tree)
     local subtree_title = "PGN {pgn_id} ({lua_escape(pgn["Description"])})"
     local subtree = tree:add(proto, buffer(), subtree_title)
-    local str_offset = 0\n\n""")
+    local str_offset = 0
+    local cursor_bit = 0\n\n""")
 
         for node in tree_nodes:
             f.write(f"""    {node}\n""")

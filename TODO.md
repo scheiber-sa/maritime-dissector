@@ -54,10 +54,12 @@ in particular, verify little-endian static `FLOAT` decoding and the new
   when the target definition is ambiguous or unresolved. Implementation and
   synthetic TShark checks are documented in
   [nmea2000-pgn126208-model.md](./docs/nmea2000-pgn126208-model.md).
-- [ ] Handle layouts where a field's offset or length depends on preceding
-  variable-length fields. The current generator assumes explicit Canboat
-  `BitOffset`/`BitLength` in many handlers, so fields following variable
-  content can be skipped even when their encoding is known.
+- [x] Handle layouts where Canboat omits offsets after variable-length fields.
+  The generator now advances a bit cursor through supported sequential tails,
+  bounds-checks fixed-width reads, and reports layouts that retain explicit
+  offsets after a variable field because their cursor shift cannot be inferred.
+  A synthetic PGN 129808 capture validates fields after a variable telephone
+  number; see [INFO.md](./tests/nmea2000/INFO.md).
 - [ ] Review variable-length `BINARY`, `STRING`, lookup, and reserved/spare
   fields. Define behavior for bit-aligned data, fields larger than one byte,
   and lengths that come from an earlier field.

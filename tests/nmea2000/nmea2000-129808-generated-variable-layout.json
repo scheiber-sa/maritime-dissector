@@ -1,0 +1,71 @@
+[
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.010000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.010000000 UTC",
+          "frame.time_epoch": "1.010000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.000000000",
+          "frame.time_relative": "0.010000000",
+          "frame.number": "11",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234557441",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "129808",
+          "nmea-2000.pgn_name": "DSC Distress Call Information",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "1",
+          "nmea-2000.counter": "10",
+          "nmea-2000.frag_data": "70:64:12:34:56:78:90:64:64:52:58:31:32:33:34:54:58:31:32:33:34:06:01:31:32:33:34:15:cd:5b:07:ec:f3:c5:e4:39:30:00:00:12:34:56:78:90:64:00:52:58:31:32:33:34:54:58:31:32:33:34:31:d4:00:00:d2:04:2a:00:64:04:01:4f:4b",
+          "nmea-2000-129808-dscdistresscallinformation": {
+            "nmea-2000-129808-dscDistressCallInformation.dscFormat": "112",
+            "nmea-2000-129808-dscDistressCallInformation.dscCategory": "100",
+            "nmea-2000-129808-dscDistressCallInformation.dscMessageAddress": "\u00124Vx�",
+            "nmea-2000-129808-dscDistressCallInformation.natureOfDistress": "100",
+            "nmea-2000-129808-dscDistressCallInformation.subsequentCommunicationModeOr2ndTelecommand": "100",
+            "nmea-2000-129808-dscDistressCallInformation.proposedRxFrequencyChannel": "RX1234",
+            "nmea-2000-129808-dscDistressCallInformation.proposedTxFrequencyChannel": "TX1234",
+            "nmea-2000-129808-dscDistressCallInformation.telephoneNumber": "1234",
+            "nmea-2000-129808-dscDistressCallInformation.latitudeOfVesselReported": "12.3456789",
+            "nmea-2000-129808-dscDistressCallInformation.longitudeOfVesselReported": "-45.6789012",
+            "nmea-2000-129808-dscDistressCallInformation.timeOfPosition": "1.2345",
+            "nmea-2000-129808-dscDistressCallInformation.mmsiOfShipInDistress": "\u00124Vx�",
+            "nmea-2000-129808-dscDistressCallInformation.dscEosSymbol": "100",
+            "nmea-2000-129808-dscDistressCallInformation.expansionEnabled": "0",
+            "nmea-2000-129808-dscDistressCallInformation.reserved": "0",
+            "nmea-2000-129808-dscDistressCallInformation.callingRxFrequencyChannel": "RX1234",
+            "nmea-2000-129808-dscDistressCallInformation.callingTxFrequencyChannel": "TX1234",
+            "nmea-2000-129808-dscDistressCallInformation.timeOfReceipt": "5.4321",
+            "nmea-2000-129808-dscDistressCallInformation.dateOfReceipt": "1234",
+            "nmea-2000-129808-dscDistressCallInformation.dscEquipmentAssignedMessageId": "42",
+            "nmea-2000-129808-dscDistressCallInformation.dscExpansionFieldSymbol": "100",
+            "nmea-2000-129808-dscDistressCallInformation.dscExpansionFieldData": "OK"
+          }
+        }
+      }
+    }
+  }
+]

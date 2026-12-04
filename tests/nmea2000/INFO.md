@@ -31,6 +31,7 @@ List of supported or validated NMEA2000 PGN (WIP)
 - nmea2000-126208-generated-repeating-field.pcap (synthetic target PGN 127503 field index 13 resolves through the trailing repeat set to Line)
 - nmea2000-126208-generated-ack.pcap (synthetic function 2 acknowledgement lookup value 4 displays as Access denied)
 - nmea2000-126208-generated-read-write.pcap (synthetic function codes 1 and 3-6 exercise command, read, and write parameter records)
+- nmea2000-129808-generated-variable-layout.pcap (synthetic Canboat v10.0.0 DSC distress message: variable telephone number followed by decoded latitude, longitude, and later fixed fields)
 - nmea2000-126992.pcap (System time) OK
 - nmea2000-126993.pcap (Heartbeat) OK
 - nmea2000-126996.pcap (Product Information) OK
@@ -98,3 +99,11 @@ List of supported or validated NMEA2000 PGN (WIP)
 - nmea2000-130847.pcap
 - nmea2000-130850.pcap
 - nmea2000-130860.pcap
+
+`nmea2000-129808-generated-variable-layout.pcap` was decoded with TShark 4.2.2
+and the repository plugin. After the variable-length telephone number, the
+cursor decoded latitude `12.3456789`, longitude `-45.6789012`, and the
+remaining fixed fields through `dscExpansionFieldData = OK`; the output matched
+the checked-in JSON. A separate capture truncated inside the following
+latitude was also decoded without a Lua error, and the incomplete latitude was
+not displayed.
