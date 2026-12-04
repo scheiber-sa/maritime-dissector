@@ -77,18 +77,18 @@ below; in particular, verify little-endian static `FLOAT` decoding and the
   dynamic lookup values now show both the number and label; wide bit masks use
   exact hexadecimal bytes with their active labels. See the lookup vectors in
   [INFO.md](./tests/nmea2000/INFO.md).
-- [ ] Validate every supported type against v10.0.0 definitions, including
+- [x] Validate every supported type against v10.0.0 definitions, including
   signed/unsigned numbers, scaled values, enums, bit lookups, strings, binary,
   `FLOAT`, `ADDRESS`, `DYNAMIC_FIELD_*`, selector fields, and exact 64-bit
   integer handling. The current type-by-type inventory and focused TShark
-  results are recorded in [INFO.md](./tests/nmea2000/INFO.md); FLOAT is
-  validated below, and the ADDRESS boundary check remains open.
+  results are recorded in [INFO.md](./tests/nmea2000/INFO.md).
 - [x] Verify `FLOAT` end to end using known byte vectors for 32-bit little-
   endian values, including sign, fractional values, and the Garmin no-order
   threshold documented by Canboat. Static and PGN 126208 dynamic results are
   recorded in [INFO.md](./tests/nmea2000/INFO.md).
-- [ ] Verify `ADDRESS` on representative PGNs and raw values `0`, `253`, `254`,
-  and `255`; ensure the annotation does not alter the numeric field value.
+- [x] Verify `ADDRESS` on representative PGNs and raw values `0`, `253`, `254`,
+  and `255`; ensure the annotation does not alter the numeric field value. The
+  two-PGN TShark check is recorded in [INFO.md](./tests/nmea2000/INFO.md).
 
 ### 2. Validate multiple-definition PGNs
 

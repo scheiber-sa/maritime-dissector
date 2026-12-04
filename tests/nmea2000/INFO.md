@@ -166,13 +166,12 @@ PGN definitions, 24 distinct field types, and no fields without a `FieldType`.
 Generation completed without unsupported-type diagnostics. The only generator
 diagnostic was the known overlapping `Match` selector warning for PGN 129808.
 
-The following vectors exercise the type paths found in the snapshot.
-`ADDRESS` remains pending its dedicated boundary check; all other listed rows
-were checked with TShark 4.2.2 and the repository plugin.
+The following vectors exercise the type paths found in the snapshot. All
+listed rows were checked with TShark 4.2.2 and the repository plugin.
 
 | Canboat field type | v10.0.0 fields | Runtime vector |
 | --- | ---: | --- |
-| `ADDRESS` | 20 | Dedicated address-boundary check pending. |
+| `ADDRESS` | 20 | [ADDRESS boundaries](./nmea2000-v10-address.pcap), PGNs 65332 and 130840. |
 | `BINARY` | 155 | [Variable binary](./nmea2000-variable-binary-v10.pcap) and [wide bit lookup](./nmea2000-wide-bitlookup-v10.pcap). |
 | `BITLOOKUP` | 47 | [Wide bit lookup](./nmea2000-wide-bitlookup-v10.pcap) and [PGN 126208 wide lookup](./nmea2000-126208-wide-bitlookup-v10.pcap). |
 | `DATE`, `TIME` | 21, 25 | [Type audit](./nmea2000-v10-type-audit.pcap), PGN 126992. |
@@ -210,7 +209,7 @@ value `9007199254740993` is preserved exactly, beyond Lua's exact integer
 range.
 
 The focused TShark checks covered all checked-in `nmea2000-*.pcap` captures at
-this point (15 captures); none produced a Lua error. The full repository test
+this point (16 captures); none produced a Lua error. The full repository test
 suite was not run because `pytest` and the `lua` executable are unavailable in
 this environment.
 
@@ -240,3 +239,17 @@ decoded number to Wireshark. The semantic annotation is derived from
 Canboat's `Description`, and does not replace or clamp the numeric value. The
 dynamic `VARIABLE` decoder already used `le_float()`; its target-field path is
 now covered by the same PCAP. No Lua errors occurred.
+
+## ADDRESS values (Canboat v10.0.0)
+
+Canboat defines `ADDRESS` as one unsigned byte. All values are meaningful:
+`0..253` are claimable device addresses, `254` is the null address, and `255`
+is the global/broadcast address. The generator keeps the field numeric and
+appends the matching explanation to its display text.
+
+[`nmea2000-v10-address.pcap`](./nmea2000-v10-address.pcap) is reproducible with
+[`gen-v10-address-pcap.py`](./gen-v10-address-pcap.py). It exercises values
+`0` and `253` in the Simnet Key/Knob definitions of PGN 65332, then `254` and
+`255` in the later `sourceAddress` field of PGN 130840. TShark 4.2.2 displayed
+the claimable, null, and global annotations. Its JSON field values remained
+the original numbers `0`, `253`, `254`, and `255`; no Lua errors occurred.

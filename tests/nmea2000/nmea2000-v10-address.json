@@ -1,0 +1,404 @@
+[
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.000000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.000000000 UTC",
+          "frame.time_epoch": "1.000000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.000000000",
+          "frame.time_delta_displayed": "0.000000000",
+          "frame.time_relative": "0.000000000",
+          "frame.number": "1",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "218051585",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "65332",
+          "nmea-2000.pgn_name": "Simnet: ZC1/OP40 Key",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000-65332-simnetzckey": {
+            "nmea-2000-65332-simnetZcKey.manufacturerCode": "1857",
+            "nmea-2000-65332-simnetZcKey.reserved": "0",
+            "nmea-2000-65332-simnetZcKey.industryCode": "4",
+            "nmea-2000-65332-simnetZcKey.address": "0",
+            "nmea-2000-65332-simnetZcKey._function": "132",
+            "nmea-2000-65332-simnetZcKey.parameter": "4660",
+            "nmea-2000-65332-simnetZcKey.keyEvent": "1",
+            "nmea-2000-65332-simnetZcKey.key": "2"
+          }
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.001000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.001000000 UTC",
+          "frame.time_epoch": "1.001000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.001000000",
+          "frame.number": "2",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "218051585",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "65332",
+          "nmea-2000.pgn_name": "Simnet: ZC1/OP40 Knob",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000-65332-simnetzcknob": {
+            "nmea-2000-65332-simnetZcKnob.manufacturerCode": "1857",
+            "nmea-2000-65332-simnetZcKnob.reserved": "0",
+            "nmea-2000-65332-simnetZcKnob.industryCode": "4",
+            "nmea-2000-65332-simnetZcKnob.address": "253",
+            "nmea-2000-65332-simnetZcKnob._function": "133",
+            "nmea-2000-65332-simnetZcKnob.parameter": "22136",
+            "nmea-2000-65332-simnetZcKnob.ticks": "9",
+            "nmea-2000-65332-simnetZcKnob.unknown": "0"
+          }
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.002000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.002000000 UTC",
+          "frame.time_epoch": "1.002000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.002000000",
+          "frame.number": "3",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234821633",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "130840",
+          "nmea-2000.pgn_name": "Simnet: Data Source Selection",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "0",
+          "nmea-2000.len": "17",
+          "nmea-2000.frag_data": "41:87:00:01:02:fe"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.003000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.003000000 UTC",
+          "frame.time_epoch": "1.003000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.003000000",
+          "frame.number": "4",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234821633",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "130840",
+          "nmea-2000.pgn_name": "Simnet: Data Source Selection",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "1",
+          "nmea-2000.frag_data": "00:00:ef:cd:ab:89:67"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.004000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.004000000 UTC",
+          "frame.time_epoch": "1.004000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.004000000",
+          "frame.number": "5",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234821633",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "130840",
+          "nmea-2000.pgn_name": "Simnet: Data Source Selection",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "2",
+          "nmea-2000.frag_data": "41:87:00:01:02:fe:00:00:ef:cd:ab:89:67:45:23:01:00",
+          "nmea-2000-130840-simnetdatasourceselection": {
+            "nmea-2000-130840-simnetDataSourceSelection.manufacturerCode": "1857",
+            "nmea-2000-130840-simnetDataSourceSelection.reserved": "0",
+            "nmea-2000-130840-simnetDataSourceSelection.industryCode": "4",
+            "nmea-2000-130840-simnetDataSourceSelection.reserved4": "0",
+            "nmea-2000-130840-simnetDataSourceSelection.dataType": "1",
+            "nmea-2000-130840-simnetDataSourceSelection.sourceClass": "2",
+            "nmea-2000-130840-simnetDataSourceSelection.sourceAddress": "254",
+            "nmea-2000-130840-simnetDataSourceSelection.reserved8": "0",
+            "nmea-2000-130840-simnetDataSourceSelection.changeCounter": "0",
+            "nmea-2000-130840-simnetDataSourceSelection.source": "81985529216486895",
+            "nmea-2000-130840-simnetDataSourceSelection.reserved11": "0"
+          }
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.005000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.005000000 UTC",
+          "frame.time_epoch": "1.005000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.005000000",
+          "frame.number": "6",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234821633",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "130840",
+          "nmea-2000.pgn_name": "Simnet: Data Source Selection",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "1",
+          "nmea-2000.counter": "0",
+          "nmea-2000.len": "17",
+          "nmea-2000.frag_data": "41:87:00:01:02:ff"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.006000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.006000000 UTC",
+          "frame.time_epoch": "1.006000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.006000000",
+          "frame.number": "7",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234821633",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "130840",
+          "nmea-2000.pgn_name": "Simnet: Data Source Selection",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "1",
+          "nmea-2000.counter": "1",
+          "nmea-2000.frag_data": "00:01:ef:cd:ab:89:67"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.007000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.007000000 UTC",
+          "frame.time_epoch": "1.007000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.001000000",
+          "frame.time_delta_displayed": "0.001000000",
+          "frame.time_relative": "0.007000000",
+          "frame.number": "8",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "234821633",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "130840",
+          "nmea-2000.pgn_name": "Simnet: Data Source Selection",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "1",
+          "nmea-2000.counter": "2",
+          "nmea-2000.frag_data": "41:87:00:01:02:ff:00:01:ef:cd:ab:89:67:45:23:01:00",
+          "nmea-2000-130840-simnetdatasourceselection": {
+            "nmea-2000-130840-simnetDataSourceSelection.manufacturerCode": "1857",
+            "nmea-2000-130840-simnetDataSourceSelection.reserved": "0",
+            "nmea-2000-130840-simnetDataSourceSelection.industryCode": "4",
+            "nmea-2000-130840-simnetDataSourceSelection.reserved4": "0",
+            "nmea-2000-130840-simnetDataSourceSelection.dataType": "1",
+            "nmea-2000-130840-simnetDataSourceSelection.sourceClass": "2",
+            "nmea-2000-130840-simnetDataSourceSelection.sourceAddress": "255",
+            "nmea-2000-130840-simnetDataSourceSelection.reserved8": "0",
+            "nmea-2000-130840-simnetDataSourceSelection.changeCounter": "1",
+            "nmea-2000-130840-simnetDataSourceSelection.source": "81985529216486895",
+            "nmea-2000-130840-simnetDataSourceSelection.reserved11": "0"
+          }
+        }
+      }
+    }
+  }
+]
