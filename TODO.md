@@ -22,12 +22,10 @@ Already implemented on the current branch:
   does not report it as an unsupported type.
 
 The latest generation audit against the Canboat `v10.0.0` snapshot reports
-three diagnostics: one overlapping `Match` selector warning and two
-unsupported wide `BITLOOKUP` fields. The selector warning is for PGN 129808;
-the wide fields are PGN 130817 `galileoDisable` (40 bits) and PGN 130820
-`capabilities` (64 bits). Generation no longer reports the previously
-unsupported `FIELD_INDEX`/`VARIABLE` fields, missing offsets after variable
-fields, unaligned binary values, or reserved fields wider than 32 bits.
+one diagnostic: an overlapping `Match` selector warning for PGN 129808.
+Generation no longer reports the previously unsupported `FIELD_INDEX`/
+`VARIABLE` fields, missing offsets after variable fields, unaligned binary
+values, reserved fields wider than 32 bits, or wide `BITLOOKUP` fields.
 
 These are generator diagnostics, not proof of complete runtime support.
 Regenerate against the exact JSON snapshot before comparing future counts.
@@ -64,9 +62,12 @@ below; in particular, verify little-endian static `FLOAT` decoding and the
   as bytes. Single-byte text follows Canboat's valid-UTF-8/Latin-1 fallback,
   and `RDS_G0` uses the Canboat character mapping. Focused vectors are recorded
   in [INFO.md](./tests/nmea2000/INFO.md).
-- [ ] Review `BITLOOKUP` widths beyond the current integer-decoding limits.
-  Preserve raw values where meaningful instead of silently losing otherwise
-  decodable data.
+- [x] Review `BITLOOKUP` widths beyond the current integer-decoding limits.
+  Wide values are displayed as raw bytes to avoid lossy 64-bit integer
+  conversion; named bit flags are decoded individually with bounds checks.
+  Values wider than the field's declared width are ignored. A TShark vector
+  covers the 40-bit and 64-bit Canboat v10.0.0 definitions, including a
+  truncated 64-bit field; see [INFO.md](./tests/nmea2000/INFO.md).
 - [ ] For every field with a lookup, display the numeric value alongside its
   enum string representation, including lookup-backed dynamic fields.
 - [ ] Validate every supported type against v10.0.0 definitions, including

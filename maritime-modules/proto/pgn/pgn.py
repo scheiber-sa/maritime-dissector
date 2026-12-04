@@ -578,27 +578,33 @@ def parse_field(field, pgn_full):
 
         bit_offset = int(field["BitOffset"])
         bit_length = int(field["BitLength"])
-
-        if bit_length > 32:
-            print(f"{print_format} bit length too long")
-            return [], [], [], False
+        bit_offset_expr = "cursor_bit" if field.get("_CursorRelative") else str(bit_offset)
 
         assert "Resolution" not in field or field["Resolution"] == 1
         assert field.get("Signed", False) == False
 
+        is_wide_bitlookup = bit_length > 32
         if bit_length <= 8:
             proto_type = "ProtoField.uint8"
         elif bit_length <= 16:
             proto_type = "ProtoField.uint16"
-        else:
+        elif not is_wide_bitlookup:
             proto_type = "ProtoField.uint32"
 
-        proto = f"""local {field["Id"]} = {proto_type}("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
-
-        tree_lines = [
-            f"""local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset}, {bit_length})""",
-            f"""    local {field["Id"]}_tree = subtree:add({field["Id"]}, rng_{field["Id"]}, v_{field["Id"]})"""
-        ]
+        if is_wide_bitlookup:
+            proto = f"""local {field["Id"]} = ProtoField.bytes("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+            tree_lines = [
+                f"""local value_bytes_{field["Id"]}, actual_bits_{field["Id"]} = read_bitstring(buffer, {bit_offset_expr}, {bit_length})""",
+                f"""local value_tvb_{field["Id"]} = value_bytes_{field["Id"]}:tvb("NMEA 2000 {lua_escape(field["Name"])}")""",
+                f"""local {field["Id"]}_tree = subtree:add({field["Id"]}, value_tvb_{field["Id"]}())""",
+                f"""if actual_bits_{field["Id"]} < {bit_length} then {field["Id"]}_tree:append_text(" (truncated: " .. actual_bits_{field["Id"]} .. " of {bit_length} bits)") end""",
+            ]
+        else:
+            proto = f"""local {field["Id"]} = {proto_type}("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+            tree_lines = [
+                f"""local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset_expr}, {bit_length})""",
+                f"""    local {field["Id"]}_tree = subtree:add({field["Id"]}, rng_{field["Id"]}, v_{field["Id"]})""",
+            ]
 
         bit_proto_lines = []
         bit_field_names = []
@@ -615,15 +621,25 @@ def parse_field(field, pgn_full):
                         bit_num = int(entry["Bit"])
                     except (ValueError, TypeError):
                         continue
+                    if bit_num >= bit_length:
+                        continue
                     bit_label = entry.get("Name", f"Bit {bit_num}")
                     bit_label = bit_label.replace("\\", "\\\\").replace("\"", "\\\"")
                     bit_var = f"""{field["Id"]}_bit_{bit_num}"""
                     bit_proto_lines.append(
                         f"""local {bit_var} = ProtoField.bool("{proto_prefix}.{field["Id"]}.bit_{bit_num}", "{bit_label}", base.NONE)"""
                     )
-                    bit_tree_lines.append(
-                        f"""    {field["Id"]}_tree:add({bit_var}, rng_{field["Id"]}, math.floor(v_{field["Id"]} / 2^{bit_num}) % 2 == 1)"""
-                    )
+                    if is_wide_bitlookup:
+                        bit_tree_lines.append(
+                            f"""    if {bit_offset_expr} + {bit_num} < buffer:len() * 8 then
+        local bit_value, bit_range = read_bits_le(buffer, {bit_offset_expr} + {bit_num}, 1)
+        {field["Id"]}_tree:add({bit_var}, bit_range, bit_value == 1)
+    end"""
+                        )
+                    else:
+                        bit_tree_lines.append(
+                            f"""    {field["Id"]}_tree:add({bit_var}, rng_{field["Id"]}, math.floor(v_{field["Id"]} / 2^{bit_num}) % 2 == 1)"""
+                        )
                     bit_field_names.append(bit_var)
             else:
                 print(f"{print_format} LookupBitEnumeration {lookup_name} not found")

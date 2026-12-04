@@ -131,3 +131,12 @@ loaded the generated repository plugin with
 All three captures were decoded with TShark and the repository plugin. The
 expected text and byte values were checked in the verbose output; the captures
 produced no TShark/Lua errors.
+
+## Wide bit lookups (Canboat v10.0.0)
+
+[nmea2000-wide-bitlookup-v10.pcap](./nmea2000-wide-bitlookup-v10.pcap)
+checks the 40-bit Furuno `galileoDisable` field and the 64-bit Fusion
+`capabilities` field. Both retain their raw byte values and show their
+enumerated boolean bits; the Fusion field is also tested with only 32 of its
+64 bits present. TShark 4.2.2 displayed the expected active bits, marked the
+truncated field, and reported no Lua errors.
