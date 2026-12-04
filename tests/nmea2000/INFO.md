@@ -107,3 +107,27 @@ remaining fixed fields through `dscExpansionFieldData = OK`; the output matched
 the checked-in JSON. A separate capture truncated inside the following
 latitude was also decoded without a Lua error, and the incomplete latitude was
 not displayed.
+
+## Variable-length field generation (Canboat v10.0.0)
+
+The generator was run against the Canboat `v10.0.0` JSON snapshot. The usual
+local source path `/home/aaillet/work/canboat/docs/canboat.json` was not present
+in this environment, so generation used the snapshot at
+`/tmp/vscode-agent-codex-sandbox-yQ6Z3L/canboat-v10.0.0.json`. TShark 4.2.2
+loaded the generated repository plugin with
+`-X lua_script:./maritime-dissector.lua`.
+
+- [nmea2000-variable-binary-v10.pcap](./nmea2000-variable-binary-v10.pcap)
+  checks the 13-bit PGN 129797 binary payload, a 30-bit unaligned binary value
+  in PGN 65280, and a 45-bit reserved field in PGN 65285.
+- [nmea2000-variable-strings-v10.pcap](./nmea2000-variable-strings-v10.pcap)
+  checks ASCII and UTF-16LE `STRING_LAU`, valid UTF-8 and Latin-1 fallback, an
+  unset LAU string, ordinary `STRING_LZ`, and PGN 130820 `RDS_G0` (`0x91`
+  displays as `ä`).
+- [nmea2000-variable-truncated-v10.pcap](./nmea2000-variable-truncated-v10.pcap)
+  checks short binary, LAU, and LZ payloads. TShark displays truncation
+  annotations and reports no Lua errors.
+
+All three captures were decoded with TShark and the repository plugin. The
+expected text and byte values were checked in the verbose output; the captures
+produced no TShark/Lua errors.

@@ -21,22 +21,19 @@ Already implemented on the current branch:
 - `FLOAT` is recognized for static fields and dynamic values; the generator
   does not report it as an unsupported type.
 
-The last available generation audit against the v10.0.0 JSON reported 193
-diagnostic lines:
+The latest generation audit against the Canboat `v10.0.0` snapshot reports
+three diagnostics: one overlapping `Match` selector warning and two
+unsupported wide `BITLOOKUP` fields. The selector warning is for PGN 129808;
+the wide fields are PGN 130817 `galileoDisable` (40 bits) and PGN 130820
+`capabilities` (64 bits). Generation no longer reports the previously
+unsupported `FIELD_INDEX`/`VARIABLE` fields, missing offsets after variable
+fields, unaligned binary values, or reserved fields wider than 32 bits.
 
-- 19 unsupported `FIELD_INDEX`/`VARIABLE` fields, clustered in PGN 126208.
-- 173 field-generation diagnostics: 152 missing offsets/lengths, 18 reserved
-  fields too long for the current rendering, and 3 unaligned `BINARY` fields.
-  The missing-layout cases are concentrated in variable-position layouts,
-  including PGNs 126208, 129808, and 130561–130563.
-- One overlapping `Match` selector warning. Canboat source order is currently
-  retained for selectors with equal specificity.
-
-These are generator diagnostics, not all necessarily runtime failures. Some
-fields are intentionally omitted by the current generator. Regenerate against
-the exact JSON snapshot before comparing future counts. The generated Lua
-currently has **not** had complete runtime coverage against v10.0.0 captures;
-in particular, verify little-endian static `FLOAT` decoding and the new
+These are generator diagnostics, not proof of complete runtime support.
+Regenerate against the exact JSON snapshot before comparing future counts.
+Variable binary/string layouts now have focused TShark coverage, but other
+types and the generated dissector as a whole still need the validation listed
+below; in particular, verify little-endian static `FLOAT` decoding and the
 `ADDRESS` rendering in TShark/Wireshark.
 
 ## Remaining work
@@ -60,12 +57,16 @@ in particular, verify little-endian static `FLOAT` decoding and the new
   offsets after a variable field because their cursor shift cannot be inferred.
   A synthetic PGN 129808 capture validates fields after a variable telephone
   number; see [INFO.md](./tests/nmea2000/INFO.md).
-- [ ] Review variable-length `BINARY`, `STRING`, lookup, and reserved/spare
-  fields. Define behavior for bit-aligned data, fields larger than one byte,
-  and lengths that come from an earlier field.
-- [ ] Review `BITLOOKUP` widths beyond the current integer-decoding limits and
-  larger reserved fields. Preserve raw values where meaningful instead of
-  silently losing otherwise decodable data.
+- [x] Review variable-length `BINARY`, `STRING`, lookup, and reserved/spare
+  fields. Binary lengths are interpreted in bits, including unaligned starts
+  and partial final bytes; `STRING_LAU`/`STRING_LZ` lengths and encodings are
+  parsed with truncation handling; wide reserved/spare fields are preserved
+  as bytes. Single-byte text follows Canboat's valid-UTF-8/Latin-1 fallback,
+  and `RDS_G0` uses the Canboat character mapping. Focused vectors are recorded
+  in [INFO.md](./tests/nmea2000/INFO.md).
+- [ ] Review `BITLOOKUP` widths beyond the current integer-decoding limits.
+  Preserve raw values where meaningful instead of silently losing otherwise
+  decodable data.
 - [ ] For every field with a lookup, display the numeric value alongside its
   enum string representation, including lookup-backed dynamic fields.
 - [ ] Validate every supported type against v10.0.0 definitions, including

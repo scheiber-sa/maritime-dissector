@@ -14,6 +14,23 @@ LUA_KEYWORDS = {
     "then", "true", "until", "while"
 }
 
+RDS_G0_UNICODE = (
+    0x0020, 0x0021, 0x0022, 0x0023, 0x00A4, 0x0025, 0x0026, 0x0027, 0x0028, 0x0029, 0x002A, 0x002B, 0x002C, 0x002D, 0x002E, 0x002F,
+    0x0030, 0x0031, 0x0032, 0x0033, 0x0034, 0x0035, 0x0036, 0x0037, 0x0038, 0x0039, 0x003A, 0x003B, 0x003C, 0x003D, 0x003E, 0x003F,
+    0x0040, 0x0041, 0x0042, 0x0043, 0x0044, 0x0045, 0x0046, 0x0047, 0x0048, 0x0049, 0x004A, 0x004B, 0x004C, 0x004D, 0x004E, 0x004F,
+    0x0050, 0x0051, 0x0052, 0x0053, 0x0054, 0x0055, 0x0056, 0x0057, 0x0058, 0x0059, 0x005A, 0x005B, 0x005C, 0x005D, 0x2015, 0x005F,
+    0x2551, 0x0061, 0x0062, 0x0063, 0x0064, 0x0065, 0x0066, 0x0067, 0x0068, 0x0069, 0x006A, 0x006B, 0x006C, 0x006D, 0x006E, 0x006F,
+    0x0070, 0x0071, 0x0072, 0x0073, 0x0074, 0x0075, 0x0076, 0x0077, 0x0078, 0x0079, 0x007A, 0x007B, 0x007C, 0x007D, 0x00AF, 0x0000,
+    0x00E1, 0x00E0, 0x00E9, 0x00E8, 0x00ED, 0x00EC, 0x00F3, 0x00F2, 0x00FA, 0x00F9, 0x00D1, 0x00C7, 0x015E, 0x00DF, 0x00A1, 0x0132,
+    0x00E2, 0x00E4, 0x00EA, 0x00EB, 0x00EE, 0x00EF, 0x00F4, 0x00F6, 0x00FB, 0x00FC, 0x00F1, 0x00E7, 0x015F, 0x011F, 0x0131, 0x0133,
+    0x00AA, 0x03B1, 0x00A9, 0x2030, 0x011E, 0x011B, 0x0148, 0x0151, 0x03C0, 0x20AC, 0x00A3, 0x0024, 0x2190, 0x2191, 0x2192, 0x2193,
+    0x00BA, 0x00B9, 0x00B2, 0x00B3, 0x00B1, 0x0130, 0x0144, 0x0171, 0x00B5, 0x00BF, 0x00F7, 0x00B0, 0x00BC, 0x00BD, 0x00BE, 0x00A7,
+    0x00C1, 0x00C0, 0x00C9, 0x00C8, 0x00CD, 0x00CC, 0x00D3, 0x00D2, 0x00DA, 0x00D9, 0x0158, 0x010C, 0x0160, 0x017D, 0x00D0, 0x013F,
+    0x00C2, 0x00C4, 0x00CA, 0x00CB, 0x00CE, 0x00CF, 0x00D4, 0x00D6, 0x00DB, 0x00DC, 0x0159, 0x010D, 0x0161, 0x017E, 0x0111, 0x0140,
+    0x00C3, 0x00C5, 0x00C6, 0x0152, 0x0177, 0x00DD, 0x00D5, 0x00D8, 0x00DE, 0x014A, 0x0154, 0x0106, 0x015A, 0x0179, 0x0166, 0x00F0,
+    0x00E3, 0x00E5, 0x00E6, 0x0153, 0x0175, 0x00FD, 0x00F5, 0x00F8, 0x00FE, 0x014B, 0x0155, 0x0107, 0x015B, 0x017A, 0x0167, 0x0000,
+)
+
 # Argument parsing
 parser = argparse.ArgumentParser(
     description="Generate NMEA2000 lua PGN dissector files from canboat.json."
@@ -765,6 +782,9 @@ def parse_field(field, pgn_full):
         bit_offset = int(field["BitOffset"])
         bit_length = field.get("BitLength")
         bit_length_variable = field.get("BitLengthVariable", False)
+        bit_offset_expr = "cursor_bit" if field.get("_CursorRelative") else str(bit_offset)
+
+        proto = f"""local {field["Id"]} = ProtoField.bytes("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
 
         if bit_length_variable:
             if "BitLengthField" not in field:
@@ -776,20 +796,28 @@ def parse_field(field, pgn_full):
             if not length_field or "BitOffset" not in length_field or "BitLength" not in length_field:
                 print(f"{print_format} Missing referenced field for variable BINARY length")
                 return [], [], [], False
+            if length_field.get("_CursorRelative"):
+                print(f"{print_format} Referenced length field follows variable data; runtime reference is unsupported")
+                return [], [], [], False
 
             length_bit_offset = int(length_field["BitOffset"])
             length_bit_length = int(length_field["BitLength"])
-            byte_offset = 0 if field.get("_CursorRelative") else bit_offset // 8
-
-            proto = f"""local {field["Id"]} = ProtoField.bytes("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
-
-            tree = f"""local v_bits_{field["Id"]} = read_bits_le(buffer, {length_bit_offset}, {length_bit_length})
-    local start_{field["Id"]} = str_offset + {byte_offset}
-    local byte_len_{field["Id"]} = math.ceil(v_bits_{field["Id"]} / 8)
-    local available_{field["Id"]} = math.max(buffer:len() - start_{field["Id"]}, 0)
-    byte_len_{field["Id"]} = math.min(byte_len_{field["Id"]}, available_{field["Id"]})
-    subtree:add({field["Id"]}, buffer(start_{field["Id"]}, byte_len_{field["Id"]}))
-    str_offset = start_{field["Id"]} + byte_len_{field["Id"]}"""
+            tree = f"""local length_field_present_{field["Id"]} = {length_bit_offset + length_bit_length} <= buffer:len() * 8
+    local requested_bits_{field["Id"]} = 0
+    if length_field_present_{field["Id"]} then
+        requested_bits_{field["Id"]} = read_bits_le(buffer, {length_bit_offset}, {length_bit_length})
+    end
+    local start_bit_{field["Id"]} = {bit_offset_expr}
+    local value_bytes_{field["Id"]}, actual_bits_{field["Id"]} = read_bitstring(buffer, start_bit_{field["Id"]}, requested_bits_{field["Id"]})
+    local value_tvb_{field["Id"]} = value_bytes_{field["Id"]}:tvb("NMEA 2000 {lua_escape(field["Name"])}")
+    local item_{field["Id"]} = subtree:add({field["Id"]}, value_tvb_{field["Id"]}())
+    if not length_field_present_{field["Id"]} then
+        item_{field["Id"]}:append_text(" (truncated length field)")
+    elseif actual_bits_{field["Id"]} < requested_bits_{field["Id"]} then
+        item_{field["Id"]}:append_text(" (truncated: " .. actual_bits_{field["Id"]} .. " of " .. requested_bits_{field["Id"]} .. " bits)")
+    end
+    cursor_bit = start_bit_{field["Id"]} + actual_bits_{field["Id"]}
+    str_offset = math.floor(cursor_bit / 8)"""
             return [proto], [tree], [field["Id"]], True
 
         if bit_length is None:
@@ -797,33 +825,14 @@ def parse_field(field, pgn_full):
             return [], [], [], False
 
         bit_length = int(bit_length)
-        has_following = any(int(f.get("Order", 0)) > int(field.get("Order", 0)) for f in pgn_full.get("Fields", []))
+        tree = f"""local value_bytes_{field["Id"]}, actual_bits_{field["Id"]} = read_bitstring(buffer, {bit_offset_expr}, {bit_length})
+    local value_tvb_{field["Id"]} = value_bytes_{field["Id"]}:tvb("NMEA 2000 {lua_escape(field["Name"])}")
+    local item_{field["Id"]} = subtree:add({field["Id"]}, value_tvb_{field["Id"]}())
+    if actual_bits_{field["Id"]} < {bit_length} then
+        item_{field["Id"]}:append_text(" (truncated: " .. actual_bits_{field["Id"]} .. " of {bit_length} bits)")
+    end"""
 
-        if bit_length <= 64 and has_following:
-            if bit_length <= 8:
-                proto_type = "ProtoField.uint8"
-            elif bit_length <= 16:
-                proto_type = "ProtoField.uint16"
-            elif bit_length <= 32:
-                proto_type = "ProtoField.uint32"
-            else:
-                proto_type = "ProtoField.uint64"
-
-            proto = f"""local {field["Id"]} = {proto_type}("{proto_prefix}.{field["Id"]}", "{field["Name"]}", base.HEX)"""
-            tree = f"""local v_{field["Id"]}, rng_{field["Id"]} = read_bits_le(buffer, {bit_offset}, {bit_length})
-    subtree:add({field["Id"]}, rng_{field["Id"]}, v_{field["Id"]})"""
-            return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, True
-
-        if bit_offset % 8 != 0:
-            print(f"{print_format} BitOffset not divisible by 8")
-            return [], [], [], False
-
-        byte_len = (bit_length + 7) // 8
-        byte_offset = 0 if field.get("_CursorRelative") else bit_offset // 8
-        proto = f"""local {field["Id"]} = ProtoField.bytes("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
-        tree = f"""subtree:add({field["Id"]}, buffer(str_offset + {byte_offset}, {byte_len}))"""
-
-        return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, False
+        return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, True
 
     ######### String FIX
     elif field["FieldType"] == "STRING_FIX":
@@ -876,45 +885,100 @@ def parse_field(field, pgn_full):
 
     ######### String LAU
     elif field["FieldType"] in ["STRING_LAU", "STRING_LZ"]:
-        # Variable encoding 1. byte length 2. byte type (0 UNICODE, 1 ASCII)
-        # TODO Problem: other fields after a STRING_LAU may change their position depending on the length of the string
-
         if "BitOffset" not in field:
             field["BitOffset"] = 0 # Hack: we rely on str_offset
 
         assert "BitStart" not in field or int(field["BitStart"]) == 0
         assert int(field["BitOffset"]) % 8 == 0
 
-        proto = f"""local {field["Id"]} = ProtoField.string("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}")"""
+        proto = f"""local {field["Id"]} = ProtoField.string("{proto_prefix}.{field["Id"]}", "{field["Name"]}{" ("+field["Unit"]+")" if "Unit" in field else ""}", base.UNICODE)"""
         byte_offset = 0 if field.get("_CursorRelative") else int(field["BitOffset"]) // 8
 
         if field["FieldType"] == "STRING_LAU":
-             tree = f"""local start_length = str_offset + {byte_offset}
-    local length = 0
-    if buffer:len() > start_length then
-        length = math.max(buffer(start_length, 1):uint() - 2, 0)
+            tree = f"""local start_{field["Id"]} = str_offset + {byte_offset}
+    local declared_length_{field["Id"]} = 0
+    local control_{field["Id"]} = nil
+    if start_{field["Id"]} < buffer:len() then
+        declared_length_{field["Id"]} = buffer(start_{field["Id"]}, 1):uint()
     end
-    local start = start_length + 2
-    local available = math.max(buffer:len() - start, 0)
-    local actual_len = math.min(length, available)
-    local payload_buf
-    if start < buffer:len() then
-        payload_buf = buffer(start, actual_len)
+    if start_{field["Id"]} + 1 < buffer:len() then
+        control_{field["Id"]} = buffer(start_{field["Id"]} + 1, 1):uint()
+    end
+    local actual_length_{field["Id"]} = 0
+    local value_{field["Id"]} = ""
+    local item_{field["Id"]}
+    if control_{field["Id"]} ~= nil and declared_length_{field["Id"]} >= 2 then
+        local expected_length_{field["Id"]} = declared_length_{field["Id"]} - 2
+        local payload_start_{field["Id"]} = start_{field["Id"]} + 2
+        local available_{field["Id"]} = math.max(buffer:len() - payload_start_{field["Id"]}, 0)
+        actual_length_{field["Id"]} = math.min(expected_length_{field["Id"]}, available_{field["Id"]})
+        local raw_{field["Id"]} = ""
+        if actual_length_{field["Id"]} > 0 then
+            raw_{field["Id"]} = buffer(payload_start_{field["Id"]}, actual_length_{field["Id"]}):raw()
+        end
+        if control_{field["Id"]} == 0 then
+            value_{field["Id"]} = utf16le_to_utf8(raw_{field["Id"]})
+        elseif control_{field["Id"]} == 1 then
+            raw_{field["Id"]} = trim_nmea_string(raw_{field["Id"]})
+            value_{field["Id"]} = decode_nmea_text(raw_{field["Id"]})
+        elseif control_{field["Id"]} ~= 255 then
+            value_{field["Id"]} = raw_{field["Id"]}
+        end
+        value_{field["Id"]} = trim_nmea_string(value_{field["Id"]})
+        item_{field["Id"]} = subtree:add({field["Id"]}, buffer(payload_start_{field["Id"]}, actual_length_{field["Id"]}), value_{field["Id"]})
+        if control_{field["Id"]} == 255 then
+            item_{field["Id"]}:append_text(" (unset)")
+        elseif control_{field["Id"]} > 1 then
+            item_{field["Id"]}:append_text(" (unknown string encoding " .. control_{field["Id"]} .. ")")
+        end
+        if actual_length_{field["Id"]} < expected_length_{field["Id"]} then
+            item_{field["Id"]}:append_text(" (truncated)")
+        end
+        str_offset = payload_start_{field["Id"]} + actual_length_{field["Id"]}
     else
-        payload_buf = buffer(buffer:len(), 0)
-    end
-    subtree:add({field["Id"]}, payload_buf)
-    str_offset = start_length + 2 + actual_len"""
+        item_{field["Id"]} = subtree:add({field["Id"]}, value_{field["Id"]})
+        if start_{field["Id"]} >= buffer:len() then
+            item_{field["Id"]}:append_text(" (truncated length byte)")
+        elseif control_{field["Id"]} == nil then
+            item_{field["Id"]}:append_text(" (truncated string header)")
+        else
+            item_{field["Id"]}:append_text(" (invalid string length)")
+        end
+        str_offset = buffer:len()
+    end"""
 
         elif field["FieldType"] == "STRING_LZ":
-            tree = f"""local length_{field["Id"]} = buffer(str_offset + {byte_offset}, 1):uint()
-    local payload_start_{field["Id"]} = str_offset + {byte_offset} + 1
+            tree = f"""local start_{field["Id"]} = str_offset + {byte_offset}
+    local declared_length_{field["Id"]} = 0
+    if start_{field["Id"]} < buffer:len() then
+        declared_length_{field["Id"]} = buffer(start_{field["Id"]}, 1):uint()
+    end
+    local payload_start_{field["Id"]} = start_{field["Id"]} + 1
     local available_{field["Id"]} = math.max(buffer:len() - payload_start_{field["Id"]}, 0)
-    local string_len_{field["Id"]} = math.min(length_{field["Id"]}, math.max(available_{field["Id"]} - 1, 0))
-    subtree:add({field["Id"]}, buffer(payload_start_{field["Id"]}, string_len_{field["Id"]}))
-    str_offset = str_offset + length_{field["Id"]} + 2"""
+    local actual_length_{field["Id"]} = math.min(declared_length_{field["Id"]}, math.max(available_{field["Id"]} - 1, 0))
+    local value_{field["Id"]} = ""
+    if actual_length_{field["Id"]} > 0 then
+        value_{field["Id"]} = buffer(payload_start_{field["Id"]}, actual_length_{field["Id"]}):raw()
+    end
+    value_{field["Id"]} = trim_nmea_string(value_{field["Id"]})
+    value_{field["Id"]} = {"rds_g0_to_utf8(value_" + field["Id"] + ")" if field.get("Encoding") == "RDS_G0" else "decode_nmea_text(value_" + field["Id"] + ")"}
+    value_{field["Id"]} = trim_nmea_string(value_{field["Id"]})
+    local item_{field["Id"]}
+    if start_{field["Id"]} >= buffer:len() then
+        item_{field["Id"]} = subtree:add({field["Id"]}, value_{field["Id"]})
+        item_{field["Id"]}:append_text(" (truncated length byte)")
+        str_offset = buffer:len()
+    else
+        item_{field["Id"]} = subtree:add({field["Id"]}, buffer(payload_start_{field["Id"]}, actual_length_{field["Id"]}), value_{field["Id"]})
+        if available_{field["Id"]} < declared_length_{field["Id"]} + 1 then
+            item_{field["Id"]}:append_text(" (truncated string)")
+            str_offset = buffer:len()
+        else
+            str_offset = payload_start_{field["Id"]} + declared_length_{field["Id"]} + 1
+        end
+    end"""
 
-        return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, False
+        return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, True
 
     ######### Unknown
     elif field["FieldType"] in ["SPARE", "RESERVED"]:
@@ -927,8 +991,15 @@ def parse_field(field, pgn_full):
         bit_start = int(field.get("BitStart", 0))
 
         if bit_length > 32:
-            print(f"{print_format} spare/reserved too long")
-            return [], [], [], False
+            proto = f"""local {field["Id"]} = ProtoField.bytes("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
+            bit_offset_expr = "cursor_bit" if field.get("_CursorRelative") else str(bit_offset)
+            tree = f"""local reserved_bytes_{field["Id"]}, actual_bits_{field["Id"]} = read_bitstring(buffer, {bit_offset_expr}, {bit_length})
+    local reserved_tvb_{field["Id"]} = reserved_bytes_{field["Id"]}:tvb("NMEA 2000 {lua_escape(field["Name"])}")
+    local item_{field["Id"]} = subtree:add({field["Id"]}, reserved_tvb_{field["Id"]}())
+    if actual_bits_{field["Id"]} < {bit_length} then
+        item_{field["Id"]}:append_text(" (truncated: " .. actual_bits_{field["Id"]} .. " of {bit_length} bits)")
+    end"""
+            return [proto] + extra_protos, [tree] + extra_trees, [field["Id"]] + extra_names, True
 
         if not field.get("_CursorRelative") and bit_length <= 8 and bit_offset % 8 == 0 and (bit_offset - bit_start) % 8 == 0:
             proto = f"""local {field["Id"]} = ProtoField.uint8("{proto_prefix}.{field["Id"]}", "{field["Name"]}")"""
@@ -977,7 +1048,7 @@ LOOKUP_FIELD_TYPE_ENUMS = {
     if "Name" in entry
 }
 
-def write_bit_helper(f):
+def write_bit_helper(f, include_rds_g0=False):
     f.write("""
 local function read_bits_le(buf, bit_offset, bit_length)
     local byte_offset = math.floor(bit_offset / 8)
@@ -992,7 +1063,147 @@ local function read_bits_le(buf, bit_offset, bit_length)
     end
     return math.floor(raw / 2^bit_in_byte) % 2^bit_length, buf(byte_offset, byte_len)
 end
+
+local function read_bitstring(buf, bit_offset, bit_length)
+    local available_bits = math.max(buf:len() * 8 - bit_offset, 0)
+    local actual_bits = math.min(bit_length, available_bits)
+    local result = {}
+    for output_bit = 0, actual_bits - 1, 8 do
+        local bits_this_byte = math.min(8, actual_bits - output_bit)
+        local source_bit = bit_offset + output_bit
+        local byte_offset = math.floor(source_bit / 8)
+        local bit_in_byte = source_bit % 8
+        local value = math.floor(buf(byte_offset, 1):uint() / 2^bit_in_byte)
+        if bit_in_byte > 0 and byte_offset + 1 < buf:len() then
+            value = value + buf(byte_offset + 1, 1):uint() * 2^(8 - bit_in_byte)
+        end
+        value = math.floor(value) % 2^bits_this_byte
+        result[#result + 1] = string.format("%02x", value)
+    end
+    return ByteArray.new(table.concat(result)), actual_bits
+end
+
+local function utf8_encode_codepoint(codepoint)
+    if codepoint < 0x80 then
+        return string.char(codepoint)
+    elseif codepoint < 0x800 then
+        return string.char(0xc0 + math.floor(codepoint / 64), 0x80 + codepoint % 64)
+    elseif codepoint < 0x10000 then
+        return string.char(0xe0 + math.floor(codepoint / 4096), 0x80 + math.floor(codepoint / 64) % 64, 0x80 + codepoint % 64)
+    end
+    return string.char(0xf0 + math.floor(codepoint / 262144), 0x80 + math.floor(codepoint / 4096) % 64, 0x80 + math.floor(codepoint / 64) % 64, 0x80 + codepoint % 64)
+end
+
+local function utf16le_to_utf8(raw)
+    local output = {}
+    local index = 1
+    local function add_codepoint(codepoint)
+        output[#output + 1] = utf8_encode_codepoint(codepoint)
+    end
+    while index + 1 <= #raw do
+        local first = raw:byte(index) + raw:byte(index + 1) * 256
+        index = index + 2
+        if first >= 0xd800 and first <= 0xdbff and index + 1 <= #raw then
+            local second = raw:byte(index) + raw:byte(index + 1) * 256
+            if second >= 0xdc00 and second <= 0xdfff then
+                add_codepoint(0x10000 + (first - 0xd800) * 1024 + second - 0xdc00)
+                index = index + 2
+            else
+                add_codepoint(0xfffd)
+            end
+        elseif first >= 0xd800 and first <= 0xdfff then
+            add_codepoint(0xfffd)
+        else
+            add_codepoint(first)
+        end
+    end
+    if index <= #raw then add_codepoint(0xfffd) end
+    return table.concat(output)
+end
+
+local function is_valid_utf8(raw)
+    local index = 1
+    while index <= #raw do
+        local first = raw:byte(index)
+        if first <= 0x7f then
+            index = index + 1
+        elseif first >= 0xc2 and first <= 0xdf then
+            local second = raw:byte(index + 1)
+            if not second or second < 0x80 or second > 0xbf then return false end
+            index = index + 2
+        elseif first == 0xe0 then
+            local second, third = raw:byte(index + 1, index + 2)
+            if not second or second < 0xa0 or second > 0xbf or not third or third < 0x80 or third > 0xbf then return false end
+            index = index + 3
+        elseif (first >= 0xe1 and first <= 0xec) or (first >= 0xee and first <= 0xef) then
+            local second, third = raw:byte(index + 1, index + 2)
+            if not second or second < 0x80 or second > 0xbf or not third or third < 0x80 or third > 0xbf then return false end
+            index = index + 3
+        elseif first == 0xed then
+            local second, third = raw:byte(index + 1, index + 2)
+            if not second or second < 0x80 or second > 0x9f or not third or third < 0x80 or third > 0xbf then return false end
+            index = index + 3
+        elseif first == 0xf0 then
+            local second, third, fourth = raw:byte(index + 1, index + 3)
+            if not second or second < 0x90 or second > 0xbf or not third or third < 0x80 or third > 0xbf or not fourth or fourth < 0x80 or fourth > 0xbf then return false end
+            index = index + 4
+        elseif first >= 0xf1 and first <= 0xf3 then
+            local second, third, fourth = raw:byte(index + 1, index + 3)
+            if not second or second < 0x80 or second > 0xbf or not third or third < 0x80 or third > 0xbf or not fourth or fourth < 0x80 or fourth > 0xbf then return false end
+            index = index + 4
+        elseif first == 0xf4 then
+            local second, third, fourth = raw:byte(index + 1, index + 3)
+            if not second or second < 0x80 or second > 0x8f or not third or third < 0x80 or third > 0xbf or not fourth or fourth < 0x80 or fourth > 0xbf then return false end
+            index = index + 4
+        else
+            return false
+        end
+    end
+    return true
+end
+
+local function latin1_to_utf8(raw)
+    local output = {}
+    for index = 1, #raw do output[#output + 1] = utf8_encode_codepoint(raw:byte(index)) end
+    return table.concat(output)
+end
+
+local function decode_nmea_text(raw)
+    if is_valid_utf8(raw) then return raw end
+    return latin1_to_utf8(raw)
+end
+
+local function trim_nmea_string(value)
+    local nul = value:find("%z")
+    if nul then value = value:sub(1, nul - 1) end
+    while #value > 0 do
+        local last = value:byte(#value)
+        if last == 0xff or last == 0 or last == 64 or last == 9 or last == 10 or last == 13 or last == 32 then
+            value = value:sub(1, #value - 1)
+        else
+            break
+        end
+    end
+    return value
+end
 """)
+    if include_rds_g0:
+        entries = ", ".join(
+            f"[{byte}] = {codepoint}"
+            for byte, codepoint in enumerate(RDS_G0_UNICODE, start=0x20)
+        )
+        f.write("""
+local rds_g0_to_unicode = {@RDS_G0_ENTRIES@}
+local function rds_g0_to_utf8(raw)
+    local output = {}
+    for index = 1, #raw do
+        local byte = raw:byte(index)
+        local codepoint = rds_g0_to_unicode[byte] or byte
+        output[#output + 1] = utf8_encode_codepoint(codepoint)
+    end
+    return table.concat(output)
+end
+""".replace("@RDS_G0_ENTRIES@", entries))
 
 def generate_pgn_file(pgn, module_suffix=None):
     pgn_id = pgn["PGN"]
@@ -1061,7 +1272,9 @@ def generate_pgn_file(pgn, module_suffix=None):
 
         if field_id in cursor_relative_fields:
             field_type = field.get("FieldType")
-            if field_type in ("STRING_LAU", "STRING_LZ") or field.get("BitLengthVariable"):
+            if field_type in ("STRING_LAU", "STRING_LZ"):
+                tree_nodes.append("cursor_bit = str_offset * 8")
+            elif field.get("BitLengthVariable") and field_type != "BINARY":
                 tree_nodes.append("cursor_bit = str_offset * 8")
             elif field.get("BitLength") is not None:
                 tree_nodes.extend([
@@ -1079,6 +1292,10 @@ def generate_pgn_file(pgn, module_suffix=None):
                     f"str_offset = start_{field_id} + byte_len_{field_id}",
                     "cursor_bit = str_offset * 8",
                 ])
+            elif field.get("FieldType") == "BINARY" and field.get("BitLengthVariable"):
+                # The binary tree computes an exact bit cursor from its
+                # announced length, including a partial final byte.
+                pass
             else:
                 tree_nodes.append("cursor_bit = str_offset * 8")
             variable_tail = True
@@ -1110,7 +1327,7 @@ pgn_dissector.description = "{lua_escape(pgn["Description"])}"
 
         match_fields = get_match_fields(pgn)
         if need_bit_helper or match_fields:
-            write_bit_helper(f)
+            write_bit_helper(f, any(field.get("Encoding") == "RDS_G0" for field in pgn.get("Fields", [])))
 
         f.write(f"""\nproto.fields = {{{",".join(fieldnames)}}}
 
