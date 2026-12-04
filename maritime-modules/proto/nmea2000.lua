@@ -65,7 +65,7 @@ function get_fragment_data(fragment)
         frame = frame + 1
         data = data .. fragment["frames"][frame]
     end
-    return data
+    return data:sub(1, fragment["length"])
 end
 
 function get_closest(key, time)

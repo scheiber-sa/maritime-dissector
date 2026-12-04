@@ -1,8 +1,8 @@
 # PGN 126208: model for FIELD_INDEX and VARIABLE
 
-This note records the Canboat v10.0.0 semantics needed before generating the
-dynamic parameter fields in PGN 126208. It is a generator contract, not a
-claim that those fields are already decoded by the Wireshark plugin.
+This note records the Canboat v10.0.0 semantics used to generate dynamic
+parameter fields in PGN 126208 and the runtime checks performed for that
+implementation.
 
 ## The reference relationship
 
@@ -53,7 +53,7 @@ parameter value; it is not a special fixed-width encoding.
 | Request (`functionCode=0`) | `numberOfParameters`; then `parameter: FIELD_INDEX`, `value: VARIABLE` pairs | Each value describes a requested parameter in the referenced PGN. |
 | Command (`functionCode=1`) | `numberOfParameters`; then `parameter: FIELD_INDEX`, `value: VARIABLE` pairs | Each value supplies a parameter to write in the referenced PGN. |
 | Acknowledge (`functionCode=2`) | `numberOfParameters`; then `parameter: LOOKUP` values | These are `PARAMETER_FIELD` acknowledgement/error codes, **not** `FIELD_INDEX`, and have no corresponding `VARIABLE` value. |
-| Read Fields (`functionCode=3`) | `numberOfSelectionPairs` selection indexes; then `numberOfParameters` parameter indexes | This definition contains `FIELD_INDEX` fields but no `VARIABLE` fields. The parameter indexes request fields; selection values are represented only in the reply. |
+| Read Fields (`functionCode=3`) | `numberOfSelectionPairs` selection `FIELD_INDEX`/`VARIABLE` pairs; then `numberOfParameters` parameter indexes | Selection values derive their type and width from the referenced fields; the parameter indexes request fields without values. |
 | Read Fields Reply (`functionCode=4`) | Selection `FIELD_INDEX`/`VARIABLE` pairs, followed by parameter `FIELD_INDEX`/`VARIABLE` pairs | Both values derive their type and width from their corresponding referenced field. |
 | Write Fields (`functionCode=5`) | Selection `FIELD_INDEX`/`VARIABLE` pairs, followed by parameter `FIELD_INDEX`/`VARIABLE` pairs | Selector values and write values use their referenced target fields. |
 | Write Fields Reply (`functionCode=6`) | Selection `FIELD_INDEX`/`VARIABLE` pairs, followed by parameter `FIELD_INDEX`/`VARIABLE` pairs | Same two dynamic pair sets as the reply/write layouts in Canboat. |
@@ -93,3 +93,39 @@ explicit handling and a raw-byte fallback.
 - [Canboat v10.0.0 `canboat.json`](https://github.com/canboat/canboat/blob/v10.0.0/docs/canboat.json): definitions for PGN 126208 and the `FIELD_INDEX` and `VARIABLE` field types.
 - [Canboat v10.0.0 `analyzer/pgn.c`](https://github.com/canboat/canboat/blob/v10.0.0/analyzer/pgn.c): `getParameterField()` documents 1-based indexing and the trailing repeating-set rule; `getMatchingPgnByParameters()` resolves target definitions from parameter values.
 - [Canboat v10.0.0 `analyzer/print.c`](https://github.com/canboat/canboat/blob/v10.0.0/analyzer/print.c): `fieldPrintVariable()` resolves the preceding field index against the referenced PGN and decodes the value using that target field's type.
+
+## Generation and runtime validation
+
+The generator now resolves target definitions from Canboat metadata, maps
+1-based field indexes including a single trailing repeating set, decodes
+fixed-width numeric, floating-point, lookup, and fixed- or variable-length
+string values, and
+preserves raw bytes if a variant or variable width cannot be resolved. The
+reassembled PGN payload is trimmed to the advertised fast-packet length so
+padding bytes cannot be mistaken for value data.
+
+The Canboat JSON used was version `10.0.0`. The configured local path
+`/home/aaillet/work/canboat/docs/canboat.json` was absent in this environment;
+the shared v10.0.0 tag snapshot was copied to a temporary file for generation.
+The generators were run with:
+
+```sh
+python3 maritime-modules/knownids/pgn.py --pgn-json-path /tmp/vscode-agent-codex-sandbox-yQ6Z3L/canboat-v10.0.0.json
+python3 maritime-modules/proto/pgn/pgn.py --pgn-json-path /tmp/vscode-agent-codex-sandbox-yQ6Z3L/canboat-v10.0.0.json
+```
+
+Runtime checks used TShark 4.2.2 and the repository plugin with
+`-X lua_script:./maritime-dissector.lua`:
+
+- [nmea2000-126208-generated-request.pcap](../tests/nmea2000/nmea2000-126208-generated-request.pcap): function 0, target PGN 127505, field index 2. Raw lookup value `1` displayed as `Type = 1 (Water)`.
+- [nmea2000-126208-generated-vendor-variant.pcap](../tests/nmea2000/nmea2000-126208-generated-vendor-variant.pcap): target PGN 130817, packed Manufacturer Code 275 / Industry Code 4 selector, then field index 4. The selected Navico definition displayed `Feature Id = 4660`.
+- [nmea2000-126208-generated-ambiguous-variant.pcap](../tests/nmea2000/nmea2000-126208-generated-ambiguous-variant.pcap): target PGN 130817, field index 4 without selector values. Since candidate widths differ, the generator retained the remaining `34 12` bytes and labeled the target definition unresolved.
+- [nmea2000-126208-generated-repeating-field.pcap](../tests/nmea2000/nmea2000-126208-generated-repeating-field.pcap): target PGN 127503 field index 13 mapped through its single trailing repeating set to `Line`; lookup value `1` displayed as `Line = 1 (Line 2)`.
+- [nmea2000-126208-generated-ack.pcap](../tests/nmea2000/nmea2000-126208-generated-ack.pcap): function 2 acknowledgement parameter value `4` displayed as `Access denied`.
+- [nmea2000-126208-generated-read-write.pcap](../tests/nmea2000/nmea2000-126208-generated-read-write.pcap): exercises function codes 1 and 3–6, including selection `FIELD_INDEX`/`VARIABLE` pairs and parameter values.
+- A separate truncated synthetic request ended after the field index. TShark displayed `<MISSING> (truncated target value)` and reported no Lua error.
+
+All six checked-in synthetic captures decoded without TShark Lua errors.
+The full `tests/test.sh` suite was not run: `pytest` and the `lua` executable
+are unavailable in this environment. The personal Wireshark plugin path was
+absent, and no files were installed there.

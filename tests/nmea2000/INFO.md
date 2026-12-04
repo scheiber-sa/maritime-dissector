@@ -25,6 +25,12 @@ List of supported or validated NMEA2000 PGN (WIP)
 - nmea2000-65350.pcap
 - nmea2000-65408.pcap
 - nmea2000-126208.pcap
+- nmea2000-126208-generated-request.pcap (synthetic Canboat v10.0.0 Request: target PGN 127505 lookup field value `1` displayed as Water)
+- nmea2000-126208-generated-vendor-variant.pcap (synthetic target PGN 130817: Manufacturer Code 275 / Industry Code 4 selects Navico's Feature ID field)
+- nmea2000-126208-generated-ambiguous-variant.pcap (synthetic target PGN 130817 without selectors: target value remains raw when variant widths conflict)
+- nmea2000-126208-generated-repeating-field.pcap (synthetic target PGN 127503 field index 13 resolves through the trailing repeat set to Line)
+- nmea2000-126208-generated-ack.pcap (synthetic function 2 acknowledgement lookup value 4 displays as Access denied)
+- nmea2000-126208-generated-read-write.pcap (synthetic function codes 1 and 3-6 exercise command, read, and write parameter records)
 - nmea2000-126992.pcap (System time) OK
 - nmea2000-126993.pcap (Heartbeat) OK
 - nmea2000-126996.pcap (Product Information) OK

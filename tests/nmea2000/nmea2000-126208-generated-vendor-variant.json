@@ -1,0 +1,149 @@
+[
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.000000000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.000000000 UTC",
+          "frame.time_epoch": "1.000000000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.000000000",
+          "frame.time_delta_displayed": "0.000000000",
+          "frame.time_relative": "0.000000000",
+          "frame.number": "1",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233701121",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126208",
+          "nmea-2000.pgn_name": "NMEA - Request group function [nmeaRequestGroupFunction]",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "0",
+          "nmea-2000.len": "17",
+          "nmea-2000.frag_data": "00:01:ff:01:ff:ff"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.000001000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.000001000 UTC",
+          "frame.time_epoch": "1.000001000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.000001000",
+          "frame.time_delta_displayed": "0.000001000",
+          "frame.time_relative": "0.000001000",
+          "frame.number": "2",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233701121",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126208",
+          "nmea-2000.pgn_name": "NMEA - Request group function [nmeaRequestGroupFunction]",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "1",
+          "nmea-2000.frag_data": "ff:ff:ff:ff:02:01:13"
+        }
+      }
+    }
+  },
+  {
+    "_index": "packets-1970-01-01",
+    "_type": "doc",
+    "_score": null,
+    "_source": {
+      "layers": {
+        "frame": {
+          "frame.encap_type": "125",
+          "frame.time": "Jan  1, 1970 01:00:01.000002000 CET",
+          "frame.time_utc": "Jan  1, 1970 00:00:01.000002000 UTC",
+          "frame.time_epoch": "1.000002000",
+          "frame.offset_shift": "0.000000000",
+          "frame.time_delta": "0.000001000",
+          "frame.time_delta_displayed": "0.000001000",
+          "frame.time_relative": "0.000002000",
+          "frame.number": "3",
+          "frame.len": "16",
+          "frame.cap_len": "16",
+          "frame.marked": "0",
+          "frame.ignored": "0",
+          "frame.protocols": "can:nmea-2000:nmea-2000"
+        },
+        "can": {
+          "can.id": "233701121",
+          "can.flags.xtd": "1",
+          "can.flags.rtr": "0",
+          "can.flags.err": "0",
+          "can.len": "8",
+          "can.reserved": "00:00:00"
+        },
+        "_ws.lua.fake": "",
+        "_ws.lua.fake": "",
+        "nmea-2000": {
+          "nmea-2000.pgn": "126208",
+          "nmea-2000.pgn_name": "NMEA - Request group function [nmeaRequestGroupFunction]",
+          "nmea-2000.src": "1",
+          "nmea-2000.dst": "255",
+          "nmea-2000.prio": "3",
+          "nmea-2000.seq": "0",
+          "nmea-2000.counter": "2",
+          "nmea-2000.frag_data": "00:01:ff:01:ff:ff:ff:ff:ff:ff:02:01:13:81:04:34:12",
+          "nmea-2000-126208-nmearequestgroupfunction": {
+            "nmea-2000-126208-nmeaRequestGroupFunction.functionCode": "0",
+            "nmea-2000-126208-nmeaRequestGroupFunction.pgn": "130817",
+            "nmea-2000-126208-nmeaRequestGroupFunction.transmissionInterval": "4294967.295",
+            "nmea-2000-126208-nmeaRequestGroupFunction.transmissionIntervalOffset": "655.35",
+            "nmea-2000-126208-nmeaRequestGroupFunction.numberOfParameters": "2",
+            "nmea-2000-126208-nmeaRequestGroupFunction.parameter": "1",
+            "nmea-2000-126208-nmeaRequestGroupFunction.value": "13:81",
+            "nmea-2000-126208-nmeaRequestGroupFunction.parameter": "4",
+            "nmea-2000-126208-nmeaRequestGroupFunction.value": "34:12"
+          }
+        }
+      }
+    }
+  }
+]

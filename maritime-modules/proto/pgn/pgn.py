@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import copy
 import requests
 import json
 import os
@@ -78,6 +79,142 @@ def get_match_fields(pgn_full):
             "matches": [int(field["Match"])],
         })
     return matches
+
+def lua_literal(value):
+    if value is None:
+        return "nil"
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    if isinstance(value, str):
+        return f'"{lua_escape(value)}"'
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, list):
+        return "{" + ", ".join(lua_literal(item) for item in value) + "}"
+    if isinstance(value, dict):
+        entries = []
+        for key, item in value.items():
+            if isinstance(key, int):
+                lua_key = f"[{key}]"
+            elif re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", str(key)):
+                lua_key = str(key)
+            else:
+                lua_key = f"[{lua_literal(str(key))}]"
+            entries.append(f"{lua_key} = {lua_literal(item)}")
+        return "{" + ", ".join(entries) + "}"
+    raise TypeError(f"Cannot emit {type(value).__name__} as a Lua literal")
+
+def get_target_pgn_metadata():
+    """Build the compact Canboat metadata needed by PGN 126208 VARIABLE values."""
+    definitions = defaultdict(list)
+    lookups = {}
+    bit_lookups = {}
+    for pgn in data.get("PGNs", []):
+        fields = []
+        for field in sorted(pgn.get("Fields", []), key=lambda item: int(item.get("Order", 0))):
+            order = int(field.get("Order", 0))
+            field_type = field.get("FieldType")
+            if not order or not field_type:
+                continue
+
+            spec = {
+                "id": field.get("Id", f"field_{order}"),
+                "name": field.get("Name", field.get("Id", f"Field {order}")),
+                "type": field_type,
+                "bits": int(field["BitLength"]) if field.get("BitLength") is not None else None,
+                "variable": bool(field.get("BitLengthVariable", False)),
+                "signed": bool(field.get("Signed", False)),
+                "resolution": field.get("Resolution", 1),
+                "match": int(field["Match"]) if field.get("Match") is not None else None,
+                "lookup_key": None,
+                "bit_lookup_key": None,
+            }
+            lookup_name = field.get("LookupEnumeration")
+            if lookup_name:
+                spec["lookup_key"] = lookup_name
+                lookup = LOOKUP_ENUMS.get(lookup_name, {})
+                lookup_values = lookups.setdefault(lookup_name, {})
+                for entry in lookup.get("EnumValues", []):
+                    try:
+                        key = int(entry.get("Value"))
+                    except (TypeError, ValueError):
+                        continue
+                    label = entry.get("Name")
+                    if label is not None:
+                        lookup_values[key] = label
+            if field_type == "INDIRECT_LOOKUP":
+                indirect_name = field.get("LookupIndirectEnumeration")
+                indirect = LOOKUP_INDIRECT_ENUMS.get(indirect_name, {})
+                lookup_key = f"INDIRECT:{indirect_name}"
+                spec["lookup_key"] = lookup_key
+                lookup_values = lookups.setdefault(lookup_key, {})
+                for entry in indirect.get("EnumValues", []):
+                    try:
+                        key = f'{int(entry["Value1"])},{int(entry["Value2"])}'
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                    label = entry.get("Name")
+                    if label is not None:
+                        lookup_values[key] = label
+                spec["reference_order"] = field.get("LookupIndirectEnumerationFieldOrder")
+            if field_type == "FIELDTYPE_LOOKUP":
+                type_lookup_name = field.get("LookupFieldTypeEnumeration")
+                type_lookup = LOOKUP_FIELD_TYPE_ENUMS.get(type_lookup_name, {})
+                lookup_key = f"FIELD_TYPE:{type_lookup_name}"
+                spec["lookup_key"] = lookup_key
+                lookup_values = lookups.setdefault(lookup_key, {})
+                for entry in type_lookup.get("EnumFieldTypeValues", []):
+                    try:
+                        key = int(entry.get("value", entry.get("Value")))
+                    except (TypeError, ValueError):
+                        continue
+                    label = entry.get("name", entry.get("Name"))
+                    if label is not None:
+                        lookup_values[key] = label
+            bit_lookup_name = field.get("LookupBitEnumeration")
+            if bit_lookup_name:
+                spec["bit_lookup_key"] = bit_lookup_name
+                bit_lookup = LOOKUP_BIT_ENUMS.get(bit_lookup_name, {})
+                bit_lookup_values = bit_lookups.setdefault(bit_lookup_name, {})
+                for entry in bit_lookup.get("EnumBitValues", []):
+                    try:
+                        bit = int(entry["Bit"])
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                    label = entry.get("Name")
+                    if label is not None:
+                        bit_lookup_values[bit] = label
+            fields.append((order, spec))
+
+        repeat_start = pgn.get("RepeatingFieldSet1StartField")
+        repeat_size = pgn.get("RepeatingFieldSet1Size")
+        try:
+            repeat_start = int(repeat_start) if repeat_start is not None else None
+            repeat_size = int(repeat_size) if repeat_size is not None else None
+        except (TypeError, ValueError):
+            repeat_start = repeat_size = None
+        definitions[int(pgn["PGN"])].append({
+            "id": pgn.get("Id", ""),
+            "fallback": bool(pgn.get("Fallback", False)),
+            "repeat_start": repeat_start,
+            "repeat_size": repeat_size,
+            "repeat_sets": int(bool(pgn.get("RepeatingFieldSet1Size"))) + int(bool(pgn.get("RepeatingFieldSet2Size"))),
+            "fields": {order: spec for order, spec in fields},
+        })
+    return {
+        "definitions": dict(definitions),
+        "lookups": lookups,
+        "bit_lookups": bit_lookups,
+    }
+
+def write_target_pgn_metadata():
+    metadata = get_target_pgn_metadata()
+    lua_metadata = lua_literal(metadata)
+    with open(os.path.join(script_dir, "pgn_126208_targets.lua"), "w") as f:
+        f.write("-- Generated Canboat metadata used by PGN 126208 FIELD_INDEX decoding.\n")
+        f.write("return " + lua_metadata + "\n")
 
 def get_lookup_entries(lookup_name):
     entries = []
@@ -864,6 +1001,12 @@ def generate_pgn_file(pgn, module_suffix=None):
         proto_description += f" [{module_suffix}]"
     module_file = f"pgn_{pgn_id}{'_' + module_suffix if module_suffix else ''}.lua"
 
+    if pgn_id == 126208 and any(
+        field.get("FieldType") in ("FIELD_INDEX", "VARIABLE")
+        for field in pgn.get("Fields", [])
+    ):
+        return generate_pgn126208_file(pgn, module_suffix)
+
     fieldnames = []
     proto_fields = []
     tree_nodes = []
@@ -958,6 +1101,419 @@ end
 
 return pgn_dissector
 """)
+    return module_file[:-4], lua_name, match_fields
+
+def generate_pgn126208_file(pgn, module_suffix=None):
+    """Generate the cursor-based Group Function variants from Canboat metadata."""
+    pgn_id = pgn["PGN"]
+    lua_name = pgn.get("_LuaName", f"NMEA_2000_{pgn_id}")
+    proto_name = pgn.get("_ProtoName", f"nmea-2000-{pgn_id}")
+    proto_prefix = pgn.get("_ProtoPrefix", f"nmea-2000-{pgn_id}")
+    module_file = f"pgn_{pgn_id}{'_' + module_suffix if module_suffix else ''}.lua"
+    layout_pgn = copy.deepcopy(pgn)
+    fields = sorted(layout_pgn.get("Fields", []), key=lambda field: int(field.get("Order", 0)))
+    repeat_start = int(pgn.get("RepeatingFieldSet1StartField", 0) or 0)
+    header_fields = [field for field in fields if repeat_start and int(field.get("Order", 0)) < repeat_start]
+
+    # Canboat omits offsets after the standardized PGN and manufacturer fields.
+    # Those header fields are consecutive; only the records after them are cursor based.
+    header_end_bit = 0
+    for field in header_fields:
+        bit_length = int(field.get("BitLength", 0) or 0)
+        if "BitOffset" not in field:
+            field["BitOffset"] = header_end_bit
+        bit_offset = int(field["BitOffset"])
+        header_end_bit = max(header_end_bit, bit_offset + bit_length)
+
+    proto_fields = []
+    tree_nodes = []
+    fieldnames = []
+    used_field_ids = set()
+    need_bit_helper = True
+
+    for field in header_fields:
+        base_id = lua_identifier(field["Id"])
+        field_id = base_id
+        suffix = 2
+        while field_id in used_field_ids:
+            field_id = f"{base_id}_{suffix}"
+            suffix += 1
+        field["Id"] = field_id
+        used_field_ids.add(field_id)
+        proto, tree, name, helper = parse_field(field, layout_pgn)
+        proto_fields.extend(proto)
+        tree_nodes.extend(tree)
+        fieldnames.extend(name)
+        need_bit_helper = need_bit_helper or helper
+
+    # Repeating indexes and values are emitted as repeatable fields. Their
+    # target-specific meaning is appended after the entire selector set is read.
+    repeated_ids = {}
+    repeated_lookups = {}
+    for field in fields:
+        if int(field.get("Order", 0)) < repeat_start:
+            continue
+        field_type = field.get("FieldType")
+        field_id = lua_identifier(field.get("Id", "field"))
+        if field_type == "FIELD_INDEX" or field_id == "parameter":
+            proto_type = "ProtoField.uint8"
+            display_name = field.get("Name", "Parameter field index")
+        elif field_type == "VARIABLE":
+            proto_type = "ProtoField.bytes"
+            display_name = field.get("Name", "Parameter value")
+        elif field.get("FieldType") == "LOOKUP" and int(field.get("BitLength", 0) or 0) < 8:
+            proto_type = "ProtoField.uint8"
+            display_name = field.get("Name", "Parameter")
+        else:
+            continue
+        if field_id in repeated_ids:
+            continue
+        repeated_ids[field_id] = proto_type
+        if proto_type == "ProtoField.uint8":
+            proto_fields.append(
+                f'local {field_id} = {proto_type}("{proto_prefix}.{field_id}", "{lua_escape(display_name)}")'
+            )
+        else:
+            proto_fields.append(
+                f'local {field_id} = {proto_type}("{proto_prefix}.{field_id}", "{lua_escape(display_name)}")'
+            )
+        fieldnames.append(field_id)
+        lookup_name = field.get("LookupEnumeration")
+        lookup_entries = get_lookup_entries(lookup_name) if lookup_name else []
+        if lookup_entries:
+            lookup_table = f"{field_id}_lookup"
+            entries = ", ".join(f'[{value}] = "{label}"' for value, label in lookup_entries)
+            proto_fields.append(f"local {lookup_table} = {{{entries}}}")
+            repeated_lookups[field_id] = lookup_table
+
+    pgn_field = next((field for field in header_fields if field.get("Id") == "pgn"), None)
+    count_fields = {
+        field.get("Id"): field
+        for field in header_fields
+        if field.get("Id") in ("numberOfSelectionPairs", "numberOfParameters")
+    }
+    selector_fields = []
+    for field in header_fields:
+        field_id = field.get("Id")
+        if field_id not in ("manufacturerCode", "industryCode"):
+            continue
+        selector_index = 1 if field_id == "manufacturerCode" else 3
+        selector_fields.append(
+            f"selectors[{selector_index}] = read_bits_le(buffer, {int(field['BitOffset'])}, {int(field['BitLength'])})"
+        )
+
+    match_fields = get_match_fields(pgn)
+    description = lua_escape(pgn["Description"])
+    if module_suffix:
+        description += f" [{lua_escape(module_suffix)}]"
+
+    lines = [
+        "-- prevent wireshark loading this file as plugin",
+        "if not _G['maritimedissector'] then return end",
+        "",
+        "-- WARNING: This file is generated automatically by ./pgn.py --",
+        "",
+        f'local proto = Proto("{proto_name}", "{description} ({pgn_id})")',
+        "local pgn_dissector = {}",
+        f'pgn_dissector.description = "{description}"',
+        'local target_metadata = require "maritime-modules.proto.pgn.pgn_126208_targets"',
+        "local target_definitions = target_metadata.definitions",
+    ]
+    lines.extend(proto_fields)
+    lines.append(f"proto.fields = {{{', '.join(fieldnames)}}}")
+    lines.extend([
+        "",
+        "local function read_bits_le(buf, bit_offset, bit_length)",
+        "    local byte_offset = math.floor(bit_offset / 8)",
+        "    local bit_in_byte = bit_offset % 8",
+        "    local byte_length = math.ceil((bit_in_byte + bit_length) / 8)",
+        "    local range = buf(byte_offset, byte_length)",
+        "    local raw = byte_length <= 4 and range:le_uint() or range:le_uint64():tonumber()",
+        "    return math.floor(raw / 2^bit_in_byte) % 2^bit_length, range",
+        "end",
+        "",
+        "local function target_field(definition, index)",
+        "    if not definition or index < 1 then return nil end",
+        "    if definition.fields[index] then return definition.fields[index] end",
+        "    if definition.repeat_sets ~= 1 or not definition.repeat_start or not definition.repeat_size then return nil end",
+        "    local max_order = 0",
+        "    for order in pairs(definition.fields) do if order > max_order then max_order = order end end",
+        "    if definition.repeat_start + definition.repeat_size - 1 ~= max_order or index < definition.repeat_start then return nil end",
+        "    local mapped = definition.repeat_start + ((index - definition.repeat_start) % definition.repeat_size)",
+        "    return definition.fields[mapped]",
+        "end",
+        "",
+        "local function target_candidates(target_pgn, selectors)",
+        "    local all = target_definitions[target_pgn] or {}",
+        "    local candidates = {}",
+        "    local fallbacks = {}",
+        "    for _, definition in ipairs(all) do",
+        "        local matches = true",
+        "        for order, field in pairs(definition.fields) do",
+        "            if field.match ~= nil and selectors[order] ~= nil and selectors[order] ~= field.match then matches = false; break end",
+        "        end",
+        "        if matches then",
+        "            if definition.fallback then table.insert(fallbacks, definition)",
+        "            else table.insert(candidates, definition)",
+        "            end",
+        "        end",
+        "    end",
+        "    if #candidates > 0 then return candidates end",
+        "    return fallbacks",
+        "end",
+        "",
+        "local function selected_target_definition(target_pgn, selectors)",
+        "    local candidates = target_candidates(target_pgn, selectors)",
+        "    if #candidates ~= 1 then return nil end",
+        "    local definition = candidates[1]",
+        "    if definition.fallback then return definition end",
+        "    for order, field in pairs(definition.fields) do",
+        "        if field.match ~= nil and selectors[order] == nil then return nil end",
+        "    end",
+        "    return definition",
+        "end",
+        "",
+        "local function has_packed_industry_selector(target_pgn)",
+        "    for _, definition in ipairs(target_definitions[target_pgn] or {}) do",
+        "        if definition.fields[3] and definition.fields[3].id == \"industryCode\" then return true end",
+        "    end",
+        "    return false",
+        "end",
+        "",
+        "local function candidate_fields(target_pgn, index, selectors)",
+        "    local candidates = target_candidates(target_pgn, selectors)",
+        "    local fields = {}",
+        "    if #candidates == 0 then return fields end",
+        "    for _, definition in ipairs(candidates) do",
+        "        local field = target_field(definition, index)",
+        "        if not field then return {} end",
+        "        table.insert(fields, field)",
+        "    end",
+        "    return fields",
+        "end",
+        "",
+        "local function encoded_value_length(fields, buffer, cursor)",
+        "    if #fields == 0 then return nil end",
+        "    local length = nil",
+        "    for _, field in ipairs(fields) do",
+        "        local current = nil",
+        "        if field.variable and field.type == \"STRING_LAU\" and cursor < buffer:len() then",
+        "            current = math.max(buffer(cursor, 1):uint(), 2)",
+        "        elseif field.variable and field.type == \"STRING_LZ\" and cursor < buffer:len() then",
+        "            current = buffer(cursor, 1):uint() + 2",
+        "        elseif field.variable then",
+        "            current = nil",
+        "        elseif field.bits and field.bits > 0 then",
+        "            current = math.ceil(field.bits / 8)",
+        "        end",
+        "        if not current or (length and length ~= current) then return nil end",
+        "        length = current",
+        "    end",
+        "    return length",
+        "end",
+        "",
+        "local function raw_numeric(range, bit_length)",
+        "    if not bit_length or bit_length < 1 or bit_length > 64 then return nil end",
+        "    local raw = range:len() <= 4 and range:le_uint() or range:le_uint64():tonumber()",
+        "    return math.floor(raw % 2^bit_length)",
+        "end",
+        "",
+        "local function decode_target_value(field, range)",
+        "    if not field then return nil end",
+        "    if field.type == \"FLOAT\" and range:len() >= 4 then return range(0, 4):le_float() end",
+        "    if field.type == \"STRING_LAU\" and range:len() >= 2 then return range(2, range:len() - 2):string() end",
+        "    if field.type == \"STRING_LZ\" and range:len() >= 2 then return range(1, range:len() - 2):string() end",
+        "    if field.type == \"STRING_FIX\" then",
+        "        return range:string()",
+        "    end",
+        "    if field.type == \"BINARY\" or field.type == \"DYNAMIC_FIELD_VALUE\" then return nil end",
+        "    local value = raw_numeric(range, field.bits)",
+        "    if value == nil then return nil end",
+        "    if field.signed and field.bits < 64 and value >= 2^(field.bits - 1) then value = value - 2^field.bits end",
+        "    if field.resolution and field.resolution ~= 1 then value = value * field.resolution end",
+        "    return value",
+        "end",
+        "",
+        "local function describe_target_value(field, range)",
+        "    if not field then return \"raw value (target field unresolved)\" end",
+        "    local value = decode_target_value(field, range)",
+        "    if value == nil then return field.name .. \" (\" .. field.type .. \")\" end",
+        "    local text = field.name .. \" = \" .. tostring(value)",
+        "    local lookup_values = field.lookup_key and target_metadata.lookups[field.lookup_key]",
+        "    local lookup = lookup_values and lookup_values[value]",
+        "    if lookup then text = text .. \" (\" .. lookup .. \")\" end",
+        "    local bit_lookup = field.bit_lookup_key and target_metadata.bit_lookups[field.bit_lookup_key]",
+        "    if bit_lookup and field.bits then",
+        "        local active = {}",
+        "        for bit, label in pairs(bit_lookup) do if math.floor(value / 2^bit) % 2 == 1 then table.insert(active, label) end end",
+        "        if #active > 0 then text = text .. \" (\" .. table.concat(active, \", \") .. \")\" end",
+        "    end",
+        "    return text",
+        "end",
+        "",
+        "local function read_pair_records(buffer, subtree, cursor, count, target_pgn, selectors, index_proto, value_proto, records, update_selectors)",
+        "    records = records or {}",
+        "    for _ = 1, count do",
+        "        if cursor + 1 > buffer:len() then return cursor, records, false end",
+        "        local index_range = buffer(cursor, 1)",
+        "        local index = index_range:uint()",
+        "        local index_item = subtree:add(index_proto, index_range, index)",
+        "        cursor = cursor + 1",
+        "        local fields = candidate_fields(target_pgn, index, selectors)",
+        "        local length = encoded_value_length(fields, buffer, cursor)",
+        "        if not length then",
+        "            local remaining = math.max(buffer:len() - cursor, 0)",
+        "            local raw = buffer(cursor, remaining)",
+        "            local item = subtree:add(value_proto, raw)",
+        "            table.insert(records, {index = index, range = raw, value_item = item, index_item = index_item, unresolved = true})",
+        "            return buffer:len(), records, false",
+        "        end",
+        "        local available = math.max(buffer:len() - cursor, 0)",
+        "        local actual = math.min(length, available)",
+        "        local value_range = buffer(cursor, actual)",
+        "        local value_item = subtree:add(value_proto, value_range)",
+        "        table.insert(records, {index = index, range = value_range, value_item = value_item, index_item = index_item, truncated = actual < length})",
+        "        if actual < length then",
+        "            return buffer:len(), records, false",
+        "        end",
+        "        if update_selectors and #fields > 0 and fields[1].bits then",
+        "            local selector_value = raw_numeric(value_range, fields[1].bits)",
+        "            if selector_value ~= nil then selectors[index] = selector_value end",
+        "            if index == 1 and fields[1].id == \"manufacturerCode\" and value_range:len() >= 2 and has_packed_industry_selector(target_pgn) then",
+        "                selectors[1] = raw_numeric(value_range, 11)",
+        "                selectors[3] = read_bits_le(value_range, 13, 3)",
+        "            end",
+        "        end",
+        "        cursor = cursor + length",
+        "    end",
+        "    return cursor, records, true",
+        "end",
+        "",
+        "local function read_index_records(buffer, subtree, cursor, count, target_pgn, selectors, index_proto, records)",
+        "    records = records or {}",
+        "    for _ = 1, count do",
+        "        if cursor + 1 > buffer:len() then return cursor, records, false end",
+        "        local range = buffer(cursor, 1)",
+        "        local index = range:uint()",
+        "        local item = subtree:add(index_proto, range, index)",
+        "        table.insert(records, {index = index, index_item = item})",
+        "        cursor = cursor + 1",
+        "    end",
+        "    return cursor, records, true",
+        "end",
+        "",
+    ])
+    lines.extend([
+        "",
+        "function pgn_dissector.matches(buffer)",
+    ])
+    for match in match_fields:
+        byte_offset = match["bit_offset"] // 8
+        byte_len = (match["bit_offset"] % 8 + match["bit_length"] + 7) // 8
+        condition = " and ".join(f"v ~= {value}" for value in match["matches"])
+        lines.append(f"    if buffer:len() < {byte_offset + byte_len} then return false end")
+        lines.append(f"    local v = read_bits_le(buffer, {match['bit_offset']}, {match['bit_length']})")
+        lines.append(f"    if {condition} then return false end")
+    lines.extend([
+        "    return true",
+        "end",
+        "",
+        "function pgn_dissector.describe(buffer)",
+        "    if pgn_dissector.matches(buffer) then return pgn_dissector.description end",
+        "    return nil",
+        "end",
+        "",
+        "function pgn_dissector.dissector(buffer, pinfo, tree)",
+        "    if buffer:len() < " + str((header_end_bit + 7) // 8) + " then return true, pgn_dissector.description end",
+        f'    local subtree = tree:add(proto, buffer(), "PGN {pgn_id} ({description})")',
+        "    local str_offset = 0",
+    ])
+    lines.extend(f"    {node}" for node in tree_nodes)
+    lines.extend([
+        "    local target_pgn = " + (
+            f"read_bits_le(buffer, {int(pgn_field['BitOffset'])}, {int(pgn_field['BitLength'])})"
+            if pgn_field else "nil"
+        ),
+        "    local selectors = {}",
+    ])
+    lines.extend(f"    {assignment}" for assignment in selector_fields)
+    lines.append(f"    local cursor = {((header_end_bit + 7) // 8)}")
+    lines.extend([
+        "    local records = {}",
+        "    local complete = true",
+    ])
+    function_code = int(fields[0].get("Match", -1)) if fields else -1
+    if function_code in (0, 1):
+        count_field = count_fields.get("numberOfParameters")
+        count_expr = (
+            f"read_bits_le(buffer, {int(count_field['BitOffset'])}, {int(count_field['BitLength'])})"
+            if count_field else "0"
+        )
+        lines.append(f"    local count = {count_expr}")
+        lines.append("    cursor, records, complete = read_pair_records(buffer, subtree, cursor, count, target_pgn, selectors, parameter, value, records, true)")
+    elif function_code == 2:
+        count_field = count_fields.get("numberOfParameters")
+        count_expr = (
+            f"read_bits_le(buffer, {int(count_field['BitOffset'])}, {int(count_field['BitLength'])})"
+            if count_field else "0"
+        )
+        lines.extend([
+            f"    local count = {count_expr}",
+            "    for _ = 1, count do",
+            "        if cursor * 8 + 4 > buffer:len() * 8 then break end",
+            "        local raw, range = read_bits_le(buffer, cursor * 8, 4)",
+            "        local parameter_item = subtree:add(parameter, range, raw)",
+            "        cursor = cursor + 0.5",
+            "    end",
+        ])
+        if "parameter" in repeated_lookups:
+            lines.insert(-2, f"        local lookup_label = {repeated_lookups['parameter']}[raw]")
+            lines.insert(-2, "        if lookup_label then parameter_item:append_text(\" (\" .. lookup_label .. \")\") end")
+    elif function_code == 3:
+        selections = count_fields.get("numberOfSelectionPairs")
+        parameters = count_fields.get("numberOfParameters")
+        selection_expr = f"read_bits_le(buffer, {int(selections['BitOffset'])}, {int(selections['BitLength'])})" if selections else "0"
+        parameter_expr = f"read_bits_le(buffer, {int(parameters['BitOffset'])}, {int(parameters['BitLength'])})" if parameters else "0"
+        lines.extend([
+            f"    local selection_count = {selection_expr}",
+            "    cursor, records, complete = read_pair_records(buffer, subtree, cursor, selection_count, target_pgn, selectors, selectionParameter, selectionValue, records, true)",
+            f"    local parameter_count = {parameter_expr}",
+            "    local index_records = {}",
+            "    cursor, index_records, complete = read_index_records(buffer, subtree, cursor, parameter_count, target_pgn, selectors, parameter, index_records)",
+            "    for _, record in ipairs(index_records) do table.insert(records, record) end",
+        ])
+    elif function_code in (4, 5, 6):
+        selections = count_fields.get("numberOfSelectionPairs")
+        parameters = count_fields.get("numberOfParameters")
+        selection_expr = f"read_bits_le(buffer, {int(selections['BitOffset'])}, {int(selections['BitLength'])})" if selections else "0"
+        parameter_expr = f"read_bits_le(buffer, {int(parameters['BitOffset'])}, {int(parameters['BitLength'])})" if parameters else "0"
+        lines.extend([
+            f"    local selection_count = {selection_expr}",
+            "    cursor, records, complete = read_pair_records(buffer, subtree, cursor, selection_count, target_pgn, selectors, selectionParameter, selectionValue, records, true)",
+            f"    local parameter_count = {parameter_expr}",
+            "    cursor, records, complete = read_pair_records(buffer, subtree, cursor, parameter_count, target_pgn, selectors, parameter, value, records, false)",
+        ])
+    else:
+        lines.append("    -- No dynamic record layout is defined for this Canboat variant.")
+    lines.extend([
+        "    local definition = selected_target_definition(target_pgn, selectors)",
+        "    for _, record in ipairs(records) do",
+        "        local field = definition and target_field(definition, record.index) or nil",
+        "        if record.index_item and field then record.index_item:append_text(\" (\" .. field.name .. \" / \" .. field.type .. \")\") end",
+        "        if record.value_item then",
+        "            local text = record.truncated and \"truncated target value\" or describe_target_value(field, record.range)",
+        "            if not definition then text = \"unresolved target definition: \" .. text end",
+        "            record.value_item:append_text(\" (\" .. text .. \")\")",
+        "        end",
+        "    end",
+        "    return true, pgn_dissector.description",
+        "end",
+        "",
+        "return pgn_dissector",
+    ])
+
+    with open(os.path.join(script_dir, module_file), "w") as f:
+        f.write("\n".join(lines) + "\n")
     return module_file[:-4], lua_name, match_fields
 
 def generate_duplicate_dispatcher(pgn_id, variants, fallback_variant=None):
@@ -1106,6 +1662,8 @@ for pgn in data["PGNs"]:
 # version cannot leave unreferenced variant dissectors behind.
 for generated_file in glob.glob(os.path.join(script_dir, "pgn_[0-9]*.lua")):
     os.remove(generated_file)
+
+write_target_pgn_metadata()
 
 for pgn_id, pgns in pgn_groups.items():
     created.append(pgn_id)

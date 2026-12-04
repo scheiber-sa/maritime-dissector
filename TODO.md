@@ -48,10 +48,12 @@ in particular, verify little-endian static `FLOAT` decoding and the new
   values whose width and decoding rules come from that field. The model and
   variant-by-variant inventory are documented in
   [nmea2000-pgn126208-model.md](./docs/nmea2000-pgn126208-model.md).
-- [ ] Implement generation from that model: resolve target definitions using
+- [x] Implement generation from that model: resolve target definitions using
   parameter selector values, map indexes with Canboat's trailing-repeat rule,
-  decode values by the referenced field type, and preserve raw bytes when the
-  target definition is ambiguous or unresolved.
+  decode supported values by the referenced field type, and preserve raw bytes
+  when the target definition is ambiguous or unresolved. Implementation and
+  synthetic TShark checks are documented in
+  [nmea2000-pgn126208-model.md](./docs/nmea2000-pgn126208-model.md).
 - [ ] Handle layouts where a field's offset or length depends on preceding
   variable-length fields. The current generator assumes explicit Canboat
   `BitOffset`/`BitLength` in many handlers, so fields following variable
