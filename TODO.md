@@ -43,10 +43,15 @@ in particular, verify little-endian static `FLOAT` decoding and the new
 
 ### 1. Close the Canboat v10.0.0 type and layout gaps
 
-- [ ] Inspect each `FIELD_INDEX` and `VARIABLE` use in PGN 126208. Determine
-  whether these are indexes into another PGN's definition, dependent-width
-  values, or both, and model their relationship explicitly before generating
-  them.
+- [x] Inspect each `FIELD_INDEX` and `VARIABLE` use in PGN 126208. They are
+  both 1-based indexes into the referenced PGN's definition and dependent-type
+  values whose width and decoding rules come from that field. The model and
+  variant-by-variant inventory are documented in
+  [nmea2000-pgn126208-model.md](./docs/nmea2000-pgn126208-model.md).
+- [ ] Implement generation from that model: resolve target definitions using
+  parameter selector values, map indexes with Canboat's trailing-repeat rule,
+  decode values by the referenced field type, and preserve raw bytes when the
+  target definition is ambiguous or unresolved.
 - [ ] Handle layouts where a field's offset or length depends on preceding
   variable-length fields. The current generator assumes explicit Canboat
   `BitOffset`/`BitLength` in many handlers, so fields following variable
@@ -57,6 +62,8 @@ in particular, verify little-endian static `FLOAT` decoding and the new
 - [ ] Review `BITLOOKUP` widths beyond the current integer-decoding limits and
   larger reserved fields. Preserve raw values where meaningful instead of
   silently losing otherwise decodable data.
+- [ ] For every field with a lookup, display the numeric value alongside its
+  enum string representation, including lookup-backed dynamic fields.
 - [ ] Validate every supported type against v10.0.0 definitions, including
   signed/unsigned numbers, scaled values, enums, bit lookups, strings, binary,
   `FLOAT`, `ADDRESS`, `DYNAMIC_FIELD_*`, and selector fields.

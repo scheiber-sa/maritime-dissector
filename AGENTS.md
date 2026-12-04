@@ -16,6 +16,9 @@ Read [TODO.md](./TODO.md) before changing NMEA 2000 generation. The recent
 work on branch `nmea2000-enhanced` added multiple-definition dispatch,
 `DYNAMIC_FIELD_*`, and `ADDRESS`; it also recognizes `FLOAT`, whose runtime
 decoding still needs validation.
+For PGN 126208 parameter index/value semantics, read
+[the field model](./docs/nmea2000-pgn126208-model.md) before changing its
+generator.
 
 ## Generate the NMEA 2000 Lua files
 
