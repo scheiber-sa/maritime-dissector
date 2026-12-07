@@ -165,7 +165,7 @@ Note that specific PGN messages may be fragmented across different CAN messages.
 
 Not all PGNs are currently supported, and some data types (e.g. 8-byte integers) are not supported. Moreover, not all PGNs are described or fully reversed by the CANBoat project. We list the supported or validated PGN in `tests/nmea2000/INFO.md`.
 
-If you want to update the NMEA2000 dissector, you need to execute the `maritime-modules/proto/pgn/pgn.py` and `maritime-modules/knownids/pgn.py` files. These access the current [NMEA2000 definition by Canboat](https://github.com/canboat/canboat/blob/master/docs/canboat.json) and generate the NMEA2000 dissector.
+To generate and install the NMEA 2000 dissector, run `./install.sh`. Select a local Canboat JSON with `--pgn-json-path PATH`, or a release tag with `--canboat-version VERSION`, such as `./install.sh --canboat-version 10.0.0`. A local path takes priority if both are supplied. With neither, `install.sh` downloads the tested Canboat `v10.0.0` JSON once and passes its temporary path to both generators. Downloading requires `curl` or `wget`. For standalone generation, pass a local JSON path to each generator with `--pgn-json-path PATH`; the generators do not select or download Canboat sources.
 
 ### BR24 Dissector
 

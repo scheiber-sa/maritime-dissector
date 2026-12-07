@@ -22,9 +22,9 @@ generator.
 
 ## Generate the NMEA 2000 Lua files
 
-Run from the repository root and pass the Canboat JSON explicitly to both
-generators. This prevents one script from silently using a different/default
-definition file:
+Run from the repository root. The generators only read a local JSON path;
+source selection and downloading belong to `install.sh`. For standalone
+generation, provide the JSON path explicitly:
 
 ```sh
 CANBOAT_JSON=/home/aaillet/work/canboat/docs/canboat.json
@@ -46,10 +46,9 @@ generated, ignored by Git, and may be regenerated at any time. The PGN
 generator removes old `pgn_<number>*.lua` outputs before writing its current
 set, so inspect its behavior before relying on files from a previous run.
 
-Both scripts accept `-p` / `--pgn-json-path`. The PGN generator's default path
-is resolved relative to its script, while the known-PGN generator's file check
-uses the process working directory. Passing the explicit JSON path as above
-avoids that difference.
+Both scripts require `-p` / `--pgn-json-path` and do not download Canboat.
+The PGN generator writes into its source directory; the known-PGN generator
+does too.
 
 ## Build, test, and inspect
 
@@ -104,6 +103,17 @@ To install using the current Canboat file, the command is:
 ```sh
 ./install.sh --pgn-json-path /home/aaillet/work/canboat/docs/canboat.json
 ```
+
+To install using a Canboat release, use:
+
+```sh
+./install.sh --canboat-version 10.0.0
+```
+
+With neither source option, `install.sh` downloads the tested Canboat
+`v10.0.0` JSON once to a temporary file and passes that path to both
+generators. If both `--pgn-json-path` and `--canboat-version` are supplied,
+the local path takes priority. Downloading requires `curl` or `wget`.
 
 Use this only when installation/deployment is part of the task. For ordinary
 generator work, run the two Python commands above so diagnostics remain

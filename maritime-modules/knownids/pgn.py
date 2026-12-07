@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-import requests
 import os
-import json
 import argparse
+import json
+from pathlib import Path
 from collections import defaultdict
-
-ONLINE = False
 
 # Argument parsing
 parser = argparse.ArgumentParser(
@@ -13,25 +11,25 @@ parser = argparse.ArgumentParser(
 )
 parser.add_argument(
     '-p', '--pgn-json-path',
-    type=str,
-    default='../../docs/canboat.json',
-    help='Path to pgn json path (default: ../../docs/canboat.json)'
+    type=Path,
+    required=True,
+    help='Path to a local Canboat JSON file'
 )
 args = parser.parse_args()
-json_path = args.pgn_json_path
 # Get the directory of this script
 script_dir = os.path.dirname(os.path.abspath(__file__))
 
-# Download NMEA2000 definition
-if os.path.isfile(json_path):
-    print(f"Using {json_path} ...")
-    with open(json_path, "r") as f:
-        data = json.load(f)
-else:
-    print("Downloading upstream canboat NMEA2000 definition ...")
-    url = "https://raw.githubusercontent.com/canboat/canboat/refs/heads/master/docs/canboat.json"
-    response = requests.get(url)
-    data = json.loads(response.content)
+try:
+    with args.pgn_json_path.expanduser().open(encoding="utf-8") as source_file:
+        data = json.load(source_file)
+    if not isinstance(data, dict) or not isinstance(data.get("PGNs"), list):
+        raise ValueError("Canboat JSON must contain a PGNs list")
+except (OSError, json.JSONDecodeError, ValueError) as error:
+    parser.error(str(error))
+print(
+    f"Canboat source: {args.pgn_json_path.expanduser().resolve()}; "
+    f"version {data.get('Version', 'unknown')}"
+)
 
 with open(os.path.join(script_dir, "pgn.lua"), "w") as f:
     f.write(f"""-- prevent wireshark loading this file as plugin

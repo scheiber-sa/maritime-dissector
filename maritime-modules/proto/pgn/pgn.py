@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 import copy
-import requests
-import json
 import os
 import argparse
+import json
 import re
 import glob
+from pathlib import Path
 from collections import defaultdict
 
 LUA_KEYWORDS = {
@@ -37,17 +37,13 @@ parser = argparse.ArgumentParser(
 )
 parser.add_argument(
     '-p', '--pgn-json-path',
-    type=str,
-    default='../../docs/canboat.json',
-    help='Path to pgn json path (default: ../../docs/canboat.json relative to this script)'
+    type=Path,
+    required=True,
+    help='Path to a local Canboat JSON file'
 )
 args = parser.parse_args()
-json_path = args.pgn_json_path
 # Get the directory of this script
 script_dir = os.path.dirname(os.path.abspath(__file__))
-# Resolve relative paths with respect to the script location so running from any cwd finds the repo copy.
-if not os.path.isabs(json_path):
-    json_path = os.path.abspath(os.path.join(script_dir, json_path))
 
 def get_bitmask(length, offset): # Note Litle endian
     mask = 0x00
@@ -1076,16 +1072,17 @@ def parse_field(field, pgn_full):
         print(f"{print_format} Unsupported field type")
         return [], [], [], False
 
-# Download NMEA2000 definition
-if os.path.isfile(json_path):
-    print(f"Using {json_path} ...")
-    with open(json_path, "r") as f:
-        data = json.load(f)
-else:
-    print("Downloading upstream canboat NMEA2000 definition ...")
-    url = "https://raw.githubusercontent.com/canboat/canboat/refs/heads/master/docs/canboat.json"
-    response = requests.get(url)
-    data = json.loads(response.content)
+try:
+    with args.pgn_json_path.expanduser().open(encoding="utf-8") as source_file:
+        data = json.load(source_file)
+    if not isinstance(data, dict) or not isinstance(data.get("PGNs"), list):
+        raise ValueError("Canboat JSON must contain a PGNs list")
+except (OSError, json.JSONDecodeError, ValueError) as error:
+    parser.error(str(error))
+print(
+    f"Canboat source: {args.pgn_json_path.expanduser().resolve()}; "
+    f"version {data.get('Version', 'unknown')}"
+)
 
 LOOKUP_BIT_ENUMS = {
     entry["Name"]: entry
